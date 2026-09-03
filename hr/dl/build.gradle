@@ -1,0 +1,35 @@
+plugins {
+    id 'java'
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+}
+
+// 1. Repositories ब्लॉक यहाँ सही से बंद हो रहा है
+repositories {
+    mavenCentral()
+}
+
+// 2. सभी Dependencies को एक ही ब्लॉक के अंदर कर दिया है
+dependencies {
+    // SQLite JDBC Connector (SQLCipher Support के साथ)
+    implementation 'io.github.willena:sqlite-jdbc:3.45.1.0'
+
+    // Internal module
+    implementation files('../common/build/libs/common.jar')
+                                              
+    // Existing DL libraries (जो आपकी 'lib' फोल्डर में पहले से मौजूद jars हैं)
+    implementation fileTree(
+        dir: 'lib',
+        include: ['*.jar']
+    )
+}
+
+// 3. JAR फ़ाइल को C:/pathosync/hr/dl/lib में भेजने का Task
+tasks.register('copyJarToLib', Copy) {
+    from configurations.runtimeClasspath // compileClasspath की जगह runtimeClasspath बेहतर है ताकि सारी डिपेंडेंसी मिल सकें
+    include 'sqlite-jdbc-*.jar'
+    into 'C:/pathosync/hr/dl/lib'
+}

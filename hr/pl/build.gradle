@@ -1,0 +1,48 @@
+plugins {
+    id 'java'
+    id 'application'
+    id 'org.graalvm.buildtools.native' version '0.11.1'
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+implementation files('../common/build/libs/common.jar', '../dl/build/libs/dl.jar', '../bl/build/libs/bl.jar')
+    implementation fileTree(
+        dir: 'libs',
+        include: ['*.jar']
+    )
+}
+
+application {
+    mainClass = 'com.thinking.machines.hr.pl.Main'
+}
+
+graalvmNative {
+    binaries {
+        main {
+            imageName = 'PathoDesk'
+            mainClass = 'com.thinking.machines.hr.pl.Main'
+            buildArgs.add('--no-fallback')
+        }
+    }
+}
+
+tasks.withType(Tar).configureEach {
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
+tasks.withType(JavaCompile) {
+    options.encoding = 'UTF-8'
+}
+tasks.withType(Zip).configureEach {
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+

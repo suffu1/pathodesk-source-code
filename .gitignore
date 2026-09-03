@@ -1,0 +1,22 @@
+# Gradle & Build Folders (Kachra)
+build/
+.gradle/
+bin/
+
+# Compiled Java Files
+*.class
+*.jar
+*.exe
+
+# Databases (Data cloud par nahi jana chahiye)
+*.db
+*.sqlite
+
+# IDE Files (NetBeans, Eclipse, VS Code)
+.idea/
+*.iml
+.vscode/
+
+# Logs
+*.log
+error_log.txt

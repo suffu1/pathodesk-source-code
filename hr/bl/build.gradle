@@ -1,0 +1,16 @@
+plugins {
+    id 'java'
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+implementation files('../common/build/libs/common.jar', '../dl/build/libs/dl.jar')
+}
