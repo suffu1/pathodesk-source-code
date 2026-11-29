@@ -11,7 +11,7 @@ import javax.crypto.spec.SecretKeySpec;
 public class LicenseValidator {
 
     // EXACT SAME SECRET KEY (Jo Generator mein thi)
-    private static final String SECRET_KEY = "P@th0D3sk#85791Secrf%1T#98765432"; 
+    private static final String SECRET_KEY = "This is not a actual license because this software is license binded and paid I am not public my license"; 
 
     // 1. Current PC ka MA  C Address nikalne ka method (Same as Generator)
 private  String getSystemMacAddress() {
