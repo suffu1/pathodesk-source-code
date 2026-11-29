@@ -1,41 +1,50 @@
 package com.thinking.machines.hr.pl.util;
+import java.nio.charset.StandardCharsets;
 import java.net.InetAddress;
 import java.net.NetworkInterface;
 import java.time.LocalDate;
 import java.util.Base64;
+import java.util.*;
 import javax.crypto.Cipher;
 import javax.crypto.spec.SecretKeySpec;
 
 public class LicenseValidator {
 
     // EXACT SAME SECRET KEY (Jo Generator mein thi)
-    private static final String SECRET_KEY = "PathoDeskSecKey!"; 
+    private static final String SECRET_KEY = "P@th0D3sk#85791Secrf%1T#98765432"; 
 
-    // 1. Current PC ka MAC Address nikalne ka method (Same as Generator)
-    private static String getSystemMacAddress() {
-        try {
-            InetAddress ip = InetAddress.getLocalHost();
-            NetworkInterface network = NetworkInterface.getByInetAddress(ip);
-            byte[] mac = network.getHardwareAddress();
-            
-            if (mac == null) return "UNKNOWN-MAC";
-            
-            StringBuilder sb = new StringBuilder();
-            for (int i = 0; i < mac.length; i++) {
-                sb.append(String.format("%02X%s", mac[i], (i < mac.length - 1) ? "-" : ""));
+    // 1. Current PC ka MA  C Address nikalne ka method (Same as Generator)
+private  String getSystemMacAddress() {
+    try {
+        Enumeration<NetworkInterface> networks = NetworkInterface.getNetworkInterfaces();
+
+        while (networks.hasMoreElements()) {
+            NetworkInterface network = networks.nextElement();
+
+            if (network != null && !network.isLoopback() && !network.isVirtual()) {
+                byte[] mac = network.getHardwareAddress();
+
+                if (mac != null && mac.length == 6) {
+                    StringBuilder sb = new StringBuilder();
+                    for (int i = 0; i < mac.length; i++) {
+                        sb.append(String.format("%02X%s", (mac[i] & 0xFF), (i < mac.length - 1) ? "-" : ""));
+                    }
+                    return sb.toString(); // Exact physical MAC mil gaya
+                }
             }
-            return sb.toString();
-        } catch (Exception e) {
-            return "ERROR-READING-MAC";
         }
+    } catch (Exception e) {
+        e.printStackTrace();
     }
-
+    return "UNKNOWN-MAC";
+}
     // 2. Main Validation Logic
-    public static String validateKey(String encryptedKey) {
+    public  String validateKey(String encryptedKey) {
         try {
             // Decrypt the key
-            SecretKeySpec keySpec = new SecretKeySpec(SECRET_KEY.getBytes(), "AES");
-            Cipher cipher = Cipher.getInstance("AES");
+            encryptedKey=encryptedKey.trim();
+            SecretKeySpec keySpec = new SecretKeySpec(SECRET_KEY.getBytes(StandardCharsets.UTF_8), "AES");
+            Cipher cipher = Cipher.getInstance("AES/ECB/PKCS5Padding");
             cipher.init(Cipher.DECRYPT_MODE, keySpec); // DECRYPT MODE ON
             
             byte[] decryptedBytes = cipher.doFinal(Base64.getDecoder().decode(encryptedKey));
@@ -49,6 +58,8 @@ public class LicenseValidator {
                 return "INVALID_FORMAT";
             }
             
+            
+
             String licensedMac = parts[0];
             LocalDate expiryDate = LocalDate.parse(parts[1]);
             String planType = parts[2];

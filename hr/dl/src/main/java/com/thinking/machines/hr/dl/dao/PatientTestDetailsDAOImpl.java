@@ -84,7 +84,7 @@ preparedStatement = connection.prepareStatement("select test_id from patient_tes
                 resultSet.close();
                 preparedStatement.close();
 
-                preparedStatement = connection.prepareStatement("select code from patient_test_details where code=? and lab_no=?");
+                preparedStatement = connection.prepareStatement("select id from patient_test_details where id=? and lab_no=?");
                 preparedStatement.setInt(1, testId);
                 preparedStatement.setInt(2, labNo);
                 resultSet = preparedStatement.executeQuery();

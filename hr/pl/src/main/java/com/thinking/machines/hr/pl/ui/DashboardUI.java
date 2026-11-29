@@ -361,9 +361,9 @@ topCardsPanel.setBackground(new Color(230,240,250));
 
 UIResolutionFixer.setResponsiveBounds(topCardsPanel,20,7,d.width,160+20);
 
-UIResolutionFixer.setResponsiveBounds(completeReportsLabel,20,215-27-4-10-2+20,d.width,22+5);
+UIResolutionFixer.setResponsiveBounds(pendingReportsLabel,20,215-27-4-10-2+20,d.width,22+5);
 UIResolutionFixer.setResponsiveBounds(pendingScrollPane,20,215-3-9-2-2+23+2,d.width,182+9+20+20);
-UIResolutionFixer.setResponsiveBounds(pendingReportsLabel,20,390+5-2-2+1+43+17+5,d.width,22+5);
+UIResolutionFixer.setResponsiveBounds(completeReportsLabel,20,390+5-2-2+1+43+17+5,d.width,22+5);
 UIResolutionFixer.setResponsiveBounds(completeScrollPane,20,430-15+3+46+19+5,d.width,182+9+20+15+5);
 // pendingReportsLabel.setBounds(20,215-27-4-10-2,d.width-300,22);
 // pendingScrollPane.setBounds(20,215-3-9-2-2,d.width-300,182+9);

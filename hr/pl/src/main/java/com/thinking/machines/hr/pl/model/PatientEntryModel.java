@@ -52,7 +52,7 @@ public class PatientEntryModel //extends AbstractTableModel
     this.patientEntry=patientEntry;
 PatientTestDetails patientTestDetails=null;
      patientTestDetailsList=new ArrayList<>();
-    boolean parameterFound=false;
+    boolean parameterFound=false; 
     for(TestNameItem testNameItem:testNameItemList)
     {
       if(testNameItem.getIsPackage()==false)

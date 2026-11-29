@@ -534,7 +534,7 @@ String sampleType=sampleTypeComboBox.getSelectedItem().toString().trim();
     try
     {
     PatientEntryUI.this.patientEntryModel.add(patientEntry,PatientEntryUI.this.patientEntryTestNameModel.getSelectedTestMasterListToAdd(),PatientEntryUI.this.patientEntryTestToPerformModel.getTestToPerformListToAdd());
-    PatientEntryUI.this.patientEntryTestNameModel.clearAllList();
+    PatientEntryUI.this.patientEntryTestNameModel.clearAllList();   //DONE DONE DONE
     PatientEntryUI.this.patientEntryTestToPerformModel.clearAllList();
 
     return true;
@@ -622,7 +622,7 @@ String sampleType=sampleTypeComboBox.getSelectedItem().toString().trim();
     patientEntry.setPatientName(patientName);
     patientEntry.setMobile(mobileNo);
     patientEntry.setAge(age);
-    patientEntry.setAgeType(ageType);  // done done2
+    patientEntry.setAgeType(ageType);  
     patientEntry.setGender(gender);
     patientEntry.setDoctorId(doctorId);
     patientEntry.setSampleType(sampleType);
@@ -782,7 +782,7 @@ if(!Character.isDigit(c))
 {
 ev.consume();
 }
-//done done
+
 }
 });
 ageTextField.addActionListener(new ActionListener(){
@@ -1600,6 +1600,63 @@ public void printCurrentEntryReceipt()
     }
     }
 }
+
+
+@Override
+public void addNotify() {
+    super.addNotify();
+    
+    JRootPane rootPane = this.getRootPane(); 
+    if (rootPane != null) {
+        InputMap inputMap = rootPane.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW);
+        ActionMap actionMap = rootPane.getActionMap();
+
+        inputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_S, InputEvent.ALT_DOWN_MASK), "saveButtonClick");
+
+        actionMap.put("saveButtonClick", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent ev) {
+                // MAGIC FIX: Sirf tabhi save button click ho jab Patient Entry panel screen par dikh raha ho!
+                if (AccountSectionPanel.this.isShowing()) {
+                    saveButton.doClick();
+                }
+            }
+        });
+    }
+
+        if (rootPane != null) {
+        InputMap inputMap = rootPane.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW);
+        ActionMap actionMap = rootPane.getActionMap();
+
+        inputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_R, InputEvent.ALT_DOWN_MASK), "resetButtonClick");
+
+        actionMap.put("resetButtonClick", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent ev) {
+                // MAGIC FIX: Sirf tabhi save button click ho jab Patient Entry panel screen par dikh raha ho!
+                if (AccountSectionPanel.this.isShowing()) {
+                    resetButton.doClick();
+                }
+            }
+        });
+    }
+        if (rootPane != null) {
+        InputMap inputMap = rootPane.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW);
+        ActionMap actionMap = rootPane.getActionMap();
+
+        inputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_P, InputEvent.ALT_DOWN_MASK), "printButtonClick");
+
+        actionMap.put("printButtonClick", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent ev) {
+                // MAGIC FIX: Sirf tabhi save button click ho jab Patient Entry panel screen par dikh raha ho!
+                if (AccountSectionPanel.this.isShowing()) {
+                    printButton.doClick();
+                }
+            }
+        });
+    }
+}
 public void addListeners()
 {
 extraChargesTextField.addFocusListener(new FocusAdapter(){
@@ -1748,6 +1805,8 @@ PatientEntryUI.this.setInitialMode();
 });
 //aActionListener(new 
 //printButton;
+// WHEN_IN_FOCUSED_WINDOW use karne se window me kahin bhi focus ho, shortcut kaam karega
+// JComponent.WHEN_IN_FOCUSED_WINDOW ke sath panel ka root pane extract karein
 saveButton.addActionListener(new ActionListener(){
 public void actionPerformed(ActionEvent ev)
 {
@@ -1769,7 +1828,7 @@ if(response==JOptionPane.YES_OPTION)
    if(patientDetailsPanel.updatePatient()) 
    {
 PatientEntryUI.this.isUpdateMode=false;
-   JOptionPane.showMessageDialog(PatientEntryUI.this,"patient is updated with lab No. "+lastLabNo);
+   JOptionPane.showMessageDialog(PatientEntryUI.this,"patient is updated with lab No. ");
     int response=JOptionPane.showConfirmDialog(PatientEntryUI.this,"Would you like to print the receipt?","Print Receipt",JOptionPane.YES_NO_OPTION,JOptionPane.QUESTION_MESSAGE);
 PatientEntryUI.this.setInitialMode();
 if(response==JOptionPane.YES_OPTION)
@@ -1912,7 +1971,7 @@ contentPanel.setOpaque(true);
     btnAddPackage.setFocusPainted(false);
     btnAddPackage.setCursor(new Cursor(Cursor.HAND_CURSOR));
     
-    // Add Button Action (Aapka DB add karne ka logic)
+    // Add Button Action (Aapka DB add karne ka logic)    //DONE DONE DONE
     btnAddPackage.addActionListener(e -> {
  TestPackageItem testPackageItem=(TestPackageItem)packageComboBox.getSelectedItem();
 try

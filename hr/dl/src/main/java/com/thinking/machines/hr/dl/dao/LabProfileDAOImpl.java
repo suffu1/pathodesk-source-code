@@ -22,6 +22,7 @@ public void add(LabProfileDTO dto) throws DAOException
         if(dto.getMobile2()==null) throw new DAOException("Mobile 2 is null");
          if(dto.getMobile2().trim().length()!=0 && dto.getMobile2().trim().length()!=10) throw new DAOException("Mobile 2 should of 10 digit number");
         if(dto.getEmail()==null || dto.getEmail().trim().length()==0) throw new DAOException("email is required");
+        if(dto.getEmail().contains("@")==false)  throw new DAOException("Invalid email address");
         if(dto.getOwnerName() == null || dto.getOwnerName().trim().length() == 0) throw new DAOException("Owner Name is required");
         if(dto.getUserName() == null || dto.getUserName().trim().length() == 0) throw new DAOException("Username is required");
         if(dto.getPassword() == null || dto.getPassword().trim().length() == 0) throw new DAOException("Password is required");
@@ -216,13 +217,14 @@ throw new DAOException(exception.getMessage());
     {
         ResultSet resultSet=null;
         Connection connection=null;
+        LabProfileDTO dto=null;
         try {
              connection = DAOConnection.getConnection();
             // Sirf ek hi record hoga, toh limit 1 laga kar nikal lenge
             Statement statement = connection.createStatement();
             resultSet = statement.executeQuery("select * from lab_profile limit 1");
         
-           LabProfileDTO dto = new LabProfileDTOImpl();
+           dto = new LabProfileDTOImpl();
             dto.setId(resultSet.getInt("id"));
             dto.setLabName(resultSet.getString("lab_name"));
             dto.setAddress(resultSet.getString("address"));
@@ -237,14 +239,13 @@ throw new DAOException(exception.getMessage());
 
             statement.close();
         
-        return dto;
         } catch(SQLException sqlException) {
             try
             {
             if(connection!=null) connection.rollback();
             }catch(SQLException sqe)
             {}
-            throw new DAOException(sqlException.getMessage());
+                        throw new DAOException(sqlException.getMessage());
         }finally
         {
             try
@@ -253,7 +254,7 @@ throw new DAOException(exception.getMessage());
             }catch(Exception e)
             {}
         }
-            
+        return dto;    
     }
 
 public boolean isUserNameExists(String userName) throws DAOException

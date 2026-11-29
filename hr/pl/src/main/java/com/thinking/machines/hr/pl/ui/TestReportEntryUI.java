@@ -95,7 +95,7 @@ public void setAddMoreTestListener(AddMoreTestListener addMoreTestListener)
     }
 public void setAppearence()
 {
-Dimension d=Toolkit.getDefaultToolkit().getScreenSize();
+    Dimension d=Toolkit.getDefaultToolkit().getScreenSize();
 headerPanel.setPreferredSize(new Dimension(d.width-200,50));
 centerPanel.setPreferredSize(new Dimension(d.width-200,d.height-50));
 setLayout(new BorderLayout());
@@ -786,17 +786,32 @@ class TablePanel extends JPanel
                 c.setFont(new Font("Sans-serif", Font.BOLD, 14));
                 c.setBackground(new Color(230, 230, 230)); 
                 c.setForeground(Color.BLACK);
-            } else {
-                // Normal Rows
-                c.setFont(new Font("Sans-serif", Font.PLAIN, 14));
-                if (isRowSelected(row)) {
-                    c.setBackground(getSelectionBackground());
-                    c.setForeground(getSelectionForeground());
-                } else {
-                    c.setBackground(Color.WHITE);
-                    c.setForeground(Color.BLACK);
-                }
-            }
+            // ... aapka existing Heading aur Sub-heading ka logic (isHeading) ...
+
+} else {
+    // Normal Rows logic
+    boolean isAbnormal = model.isRowAbnormal(modelRow);
+
+    // Agar value abnormal hai aur column Result (2) hai, to BOLD aur RED kardo
+    if (isAbnormal && column == 2) {
+        c.setFont(new Font("Sans-serif", Font.BOLD, 15));
+        c.setForeground(Color.RED); 
+    } else {
+        c.setFont(new Font("Sans-serif", Font.PLAIN, 14));
+        c.setForeground(Color.BLACK);
+    }
+
+    // Selection background ka logic
+    if (isRowSelected(row)) {
+        c.setBackground(getSelectionBackground());
+        // Selection par text white ho jata hai default, red ko red hi rakhne ke liye:
+        if (!(isAbnormal && column == 2)) {
+            c.setForeground(getSelectionForeground()); 
+        }
+    } else {
+        c.setBackground(Color.WHITE);
+    }
+}
 
             // Cell Alignment (Aapka logic)
             if(c instanceof JLabel) {
@@ -818,6 +833,30 @@ class TablePanel extends JPanel
 
 
 
+// =======================================================
+// F1 KEY FIX FOR ABNORMAL VALUES
+// =======================================================
+KeyStroke f1Key = KeyStroke.getKeyStroke(KeyEvent.VK_F1, 0);
+testReportEntryTable.getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(f1Key, "markAbnormal");
+testReportEntryTable.getActionMap().put("markAbnormal", new AbstractAction() {
+    @Override
+    public void actionPerformed(ActionEvent e) {
+        int currentRow = testReportEntryTable.getSelectedRow();
+        int currentCol = testReportEntryTable.getSelectedColumn();
+        
+        // Agar koi cell select hai aur wo result column (2) hai
+        if (currentRow != -1 && currentCol == 2) {
+            // Agar user cell edit kar raha hai to pehle editing stop karo
+            if (testReportEntryTable.isEditing()) {
+                testReportEntryTable.getCellEditor().stopCellEditing();
+            }
+            
+            int modelRow = testReportEntryTable.convertRowIndexToModel(currentRow);
+            TestReportEntryUI.this.testReportEntryModel.setAbnormalValue(modelRow, currentCol);
+        }
+    }
+});
+
 // Maan le tere table ka variable name 'reportTable' hai
 // Result column ka index image ke hisaab se 2 hai (0=S.No, 1=Test Name, 2=Result)
 
@@ -826,10 +865,11 @@ class TablePanel extends JPanel
 // THE MAGIC EXCEL-LIKE ENTER KEY LOGIC (WITH EDT FIX)
 // =======================================================
 
+// 1. Aapka banaya hua JTable ka custom Enter Logic
 InputMap im = testReportEntryTable.getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT);
 KeyStroke enter = KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0);
-Object defaultEnterActionKey = im.get(enter); 
 
+Object defaultEnterActionKey = im.get(enter); 
 if (defaultEnterActionKey == null) {
     defaultEnterActionKey = "EnterAction";
     im.put(enter, defaultEnterActionKey);
@@ -841,51 +881,61 @@ testReportEntryTable.getActionMap().put(defaultEnterActionKey, new AbstractActio
         int currentRow = testReportEntryTable.getSelectedRow();
         int currentCol = testReportEntryTable.getSelectedColumn();
         
-        // 1. Purane cell ki editing safely stop karo
+        // 1. Agar cell edit ho raha hai, toh safely stop karo (Value save ho jayegi)
         if (testReportEntryTable.isEditing()) {
             testReportEntryTable.getCellEditor().stopCellEditing();
         }
         
+        int targetCol = currentCol; 
+        
         // 2. Agli Editable row dhundho (Headings skip karne ke liye)
         int nextRow = currentRow + 1;
-        while (nextRow < testReportEntryTable.getRowCount() && !testReportEntryTable.isCellEditable(nextRow, currentCol)) {
+        while (nextRow < testReportEntryTable.getRowCount() && !testReportEntryTable.isCellEditable(nextRow, targetCol)) {
             nextRow++; 
         }
         
         // 3. Agar agli row mil gayi
         if (nextRow < testReportEntryTable.getRowCount()) {
+            final int finalTargetRow = nextRow;
+            final int finalTargetCol = targetCol;
             
-            final int targetRow = nextRow;
-            final int targetCol = currentCol;
+            testReportEntryTable.changeSelection(finalTargetRow, finalTargetCol, false, false);
             
-            // Selection change karo
-            testReportEntryTable.changeSelection(targetRow, targetCol, false, false);
-            
-            // MAGIC FIX: SwingUtilities.invokeLater
-            // Yeh thoda sa wait karega jab tak row puri tarah select na ho jaye, phir cell kholega
             SwingUtilities.invokeLater(new Runnable() {
                 @Override
                 public void run() {
-                    // Cell ko Edit mode mein laao
-                    boolean edited = testReportEntryTable.editCellAt(targetRow, targetCol);
-                    
+                    boolean edited = testReportEntryTable.editCellAt(finalTargetRow, finalTargetCol);
                     if (edited) {
                         Component editor = testReportEntryTable.getEditorComponent();
                         if (editor != null) {
-                            editor.requestFocusInWindow(); // Cursor text field ke andar daalo
-                            
+                            editor.requestFocusInWindow(); 
                             if (editor instanceof JTextField) {
-                                ((JTextField) editor).selectAll(); // Text select karo
+                                ((JTextField) editor).selectAll(); 
                             }
                         }
                     }
                 }
             });
-            // End of InvokeLater
         }
     }
 });
+
 // =======================================================
+// 2. THE SINGLE ENTER FIX (JTextField se Enter Bypass)
+// =======================================================
+// JTable ke default Cell Editor (JTextField) ka 'Enter' behavior disable kar rahe hain
+TableCellEditor cellEditor = testReportEntryTable.getDefaultEditor(Object.class);
+
+// Agar aapki TableModel String.class return karti hai, toh Object.class ki jagah String.class likhein
+if (cellEditor == null) {
+    cellEditor = testReportEntryTable.getDefaultEditor(String.class);
+}
+
+if (cellEditor instanceof DefaultCellEditor) {
+    JTextField textField = (JTextField) ((DefaultCellEditor) cellEditor).getComponent();
+    // JTextField ko bol rahe hain ki Enter par "none" (kuch mat karo), event Table ko pass hone do!
+    textField.getInputMap().put(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0), "none");
+}
 
     scrollPane = new JScrollPane(testReportEntryTable, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED, ScrollPaneConstants.HORIZONTAL_SCROLLBAR_AS_NEEDED);
 scrollPane.getViewport().setBackground(new Color(250,248,230));
@@ -930,7 +980,37 @@ setLayout(new BorderLayout());
     add(scrollPane,BorderLayout.CENTER);
 }
 public void addListeners()
-{}
+{
+    testReportEntryTable.addMouseListener(new MouseAdapter(){
+    public void mouseClicked(MouseEvent ev)
+    {
+
+        try
+        {
+        int row=testReportEntryTable.rowAtPoint(ev.getPoint());
+        int column=testReportEntryTable.columnAtPoint(ev.getPoint());
+        if(column==6)
+        {
+     TestParameters testParameters=testReportEntryModel.getParameterByRow(row);
+            if(testParameters!=null)
+            {
+   int confirm=JOptionPane.showConfirmDialog(TestReportEntryUI.this,"Are you sure, you want to delete this parameter?","Confirm",JOptionPane.YES_NO_OPTION);
+   if(confirm==JOptionPane.YES_OPTION)
+{
+
+          TestReportEntryUI.this.testReportEntryModel.deleteByParameter(testParameters,row,labNo);
+}
+            }
+//            TestReportEntryUI.this.testReportTestMasterModel.deleteRow(row);
+        }
+        }catch(BLException blException)
+        {
+ JOptionPane.showMessageDialog(TestReportEntryUI.this,blException.getGenericException());            
+        }
+        }
+});
+
+}
 }
 
 
@@ -976,7 +1056,6 @@ testNameTable.getTableHeader().setDefaultRenderer(new TableCellRenderer() {
         } else {
             label.setHorizontalAlignment(SwingConstants.CENTER); // Baaki saare columns (S.No, Result, Units) hamesha Center
         }
-        
         return label;
     }
 });
@@ -1184,6 +1263,33 @@ public void printCurrentEntryReceipt()// change krna he to report entry me
     }
     }
 }
+
+
+
+@Override
+public void addNotify() {
+    super.addNotify();
+    
+    JRootPane rootPane = this.getRootPane(); 
+    if (rootPane != null) {
+        InputMap inputMap = rootPane.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW);
+        ActionMap actionMap = rootPane.getActionMap();
+
+        inputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_U, InputEvent.ALT_DOWN_MASK), "updateButtonClick");
+
+        actionMap.put("updateButtonClick", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent ev) {
+                // MAGIC FIX: Sirf tabhi save button click ho jab Patient Entry panel screen par dikh raha ho!
+                if (AccountSectionPanel.this.isShowing()) {
+                    updateButton.doClick();
+                }
+            }
+        });
+    }
+
+    
+}
 public void addListeners()
 {
 extraChargesTextField.addFocusListener(new FocusAdapter(){
@@ -1344,7 +1450,7 @@ public void actionPerformed(ActionEvent ev)
    if(patientDetailsPanel.updatePatient()) 
    {
    JOptionPane.showMessageDialog(TestReportEntryUI.this,"patient is upated");
-    int response=JOptionPane.showConfirmDialog(TestReportEntryUI.this,"Would you like to print the report Diectly without Bar code and Header Setting?","Print Receipt",JOptionPane.YES_NO_OPTION,JOptionPane.QUESTION_MESSAGE);
+    // int response=JOptionPane.showConfirmDialog(TestReportEntryUI.this,"Would you like to print the report Diectly without Bar code and Header Setting?","Print Receipt",JOptionPane.YES_NO_OPTION,JOptionPane.QUESTION_MESSAGE);
 try
 {
 TestReportEntryUI.this.setInitialMode();
@@ -1353,11 +1459,12 @@ TestReportEntryUI.this.setInitialMode();
   JOptionPane.showMessageDialog(TestReportEntryUI.this,blException.getMessage());    
 }
 
-if(response==JOptionPane.YES_OPTION)
-{
-    printCurrentEntryReceipt();
-}else
-{
+// if(response==JOptionPane.YES_OPTION)
+
+
+
+
+
     try
     {            Window parentWindow=SwingUtilities.getWindowAncestor(TestReportEntryUI.this);
             JFrame parentFrame=(JFrame)parentWindow;
@@ -1370,7 +1477,7 @@ if(response==JOptionPane.YES_OPTION)
       JOptionPane.showMessageDialog(TestReportEntryUI.this,blException.getMessage());
 
     }
-}
+
    }
    }
 

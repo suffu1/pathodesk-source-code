@@ -19,7 +19,7 @@ if(appFolder.exists()==false)
     appFolder.mkdirs();
 }
 File dbFile=new File(appFolder,"pathodesk.db");
-String dbUrl="jdbc:sqlite:"+dbFile.getAbsolutePath()+"?cipher=sqlcipher&key=NagoriSufiyanFounderOfDakhniTechnologies@2468&legacy=4";
+String dbUrl="jdbc:sqlite:"+dbFile.getAbsolutePath().replace("\\","/")+"?cipher=sqlcipher&key=NagoriSufiyanFounderOfDakhniTechnologies@2468&legacy=4";
 Class.forName("org.sqlite.JDBC");
 Properties props = new Properties();
 
@@ -38,6 +38,7 @@ createAllTables(connection);
 return connection;
 }catch(Exception exception)
 {
+exception.printStackTrace();
 throw new DAOException(exception.getMessage());
 }
 }

@@ -152,6 +152,126 @@ ResultSet resultSet=null;
         }
     }
 
+
+   public void deleteByLabNoAndParamId(int labNo,int paramId) throws DAOException
+   {
+    System.out.println("Param id  is:"+paramId);
+if(labNo<=0)  throw new DAOException("Invalid lab No: " + labNo);
+if(labNo<=0)  throw new DAOException("Invalid parameter Id: " + paramId);
+
+        PreparedStatement preparedStatement=null;
+        Connection connection=null;
+        ResultSet resultSet=null;
+        try {
+            connection=DAOConnection.getConnection();
+             preparedStatement = connection.prepareStatement("select * from patient_test_results where lab_no=? and param_id=?");
+            preparedStatement.setInt(1, labNo);
+            preparedStatement.setInt(2,paramId);
+            
+            resultSet= preparedStatement.executeQuery();
+            
+            if(resultSet.next()==false)
+            {
+                throw new DAOException("Invalid LabNo or parameter Name");
+            }
+
+             preparedStatement = connection.prepareStatement("delete from patient_test_results where lab_no=? and param_id=?");
+            preparedStatement.setInt(1, labNo);
+            preparedStatement.setInt(2,paramId);
+            
+            int rowsDeleted= preparedStatement.executeUpdate();
+            
+            
+            if(rowsDeleted == 0) {
+                preparedStatement.close();
+                connection.close();
+                throw new DAOException("Invalid lab No or parameter Name");
+            }
+        }  catch(Exception exception) {
+           try
+           {
+            if(connection!=null) 
+            {
+                connection.rollback();
+            }
+           }catch(SQLException sqlException)
+           {
+           }
+           exception.printStackTrace();
+            throw new DAOException(exception.getMessage());
+        }finally
+        {
+            try
+            {
+                DAOConnection.closeConnection(resultSet,preparedStatement,connection);
+                              
+            }catch(Exception sqlExcption)
+            {
+                
+            }
+        }
+   }
+   public void deleteByLabNoAndTestId(int labNo,int testId) throws DAOException
+   {
+
+if(labNo<=0)  throw new DAOException("Invalid lab No: " + labNo);
+if(testId<=0)  throw new DAOException("Invalid test Id: " + testId);
+
+        PreparedStatement preparedStatement=null;
+        Connection connection=null;
+        ResultSet resultSet=null;
+        try {
+            connection=DAOConnection.getConnection();
+             preparedStatement = connection.prepareStatement("select * from patient_test_results where lab_no=? and test_id=?");
+            preparedStatement.setInt(1, labNo);
+            preparedStatement.setInt(2,testId);
+            
+            resultSet= preparedStatement.executeQuery();
+            
+            if(resultSet.next()==false)
+            {
+                throw new DAOException("Invalid LabNo or testId");
+            }
+
+            connection=DAOConnection.getConnection();
+             preparedStatement = connection.prepareStatement("delete from patient_test_results where lab_no=? and test_id=?");
+            preparedStatement.setInt(1, labNo);
+            preparedStatement.setInt(2,testId);
+            
+            int rowsDeleted= preparedStatement.executeUpdate();
+            
+            
+            if(rowsDeleted == 0) {
+                preparedStatement.close();
+                connection.close();
+                throw new DAOException("Invalid invalid test name or lab no");
+            }
+        }  catch(Exception exception) {
+                       exception.printStackTrace();
+           try
+           {
+            if(connection!=null) 
+            {
+                connection.rollback();
+            }
+           }catch(SQLException sqlException)
+           {
+           }
+            throw new DAOException(exception.getMessage());
+        }finally
+        {
+            try
+            {
+                DAOConnection.closeConnection(resultSet,preparedStatement,connection);
+                              
+            }catch(Exception sqlExcption)
+            {
+                
+            }
+        }
+
+   }
+
     // --- 3. NORMAL DELETE METHOD ---
     public void delete(int resultId,Connection connection) throws DAOException
     {
@@ -195,6 +315,7 @@ ResultSet resultSet=null;
     // --- 4. GET BY LAB NO (Poore bill ke liye) ---
     public List<PatientTestResultsDTO> getByLabNo(int labNo) throws DAOException
     {
+
         if(labNo <= 0) throw new DAOException("Invalid lab No: " + labNo);
         Connection connection=null;
         PreparedStatement preparedStatement=null;

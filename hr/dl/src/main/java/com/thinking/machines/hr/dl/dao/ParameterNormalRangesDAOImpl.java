@@ -19,10 +19,21 @@ public class ParameterNormalRangesDAOImpl implements ParameterNormalRangesDAO {
 
 
         char gender = parameterNormalRangesDTO.getGender();
-
-    
-        int minAge = parameterNormalRangesDTO.getMinAge();
-        int maxAge = parameterNormalRangesDTO.getMaxAge();
+        int minAge =0;
+        int maxAge = 0;
+        if(gender=='C')
+        {    if(maxAge>18)
+            {
+             maxAge = 18;
+            if(minAge>18) minAge =0;
+            else  minAge =parameterNormalRangesDTO.getMinAge();
+            }
+             
+                    }else
+        {
+            minAge =parameterNormalRangesDTO.getMinAge();
+            maxAge =parameterNormalRangesDTO.getMaxAge();
+        }
 
 
         String ageType = parameterNormalRangesDTO.getAgeType();
@@ -50,6 +61,33 @@ public class ParameterNormalRangesDAOImpl implements ParameterNormalRangesDAO {
         PreparedStatement preparedStatement = null;
         ResultSet resultSet = null;
         try {
+            preparedStatement= connection.prepareStatement("Select * from parameter_normal_ranges where param_id=? and gender=?");
+            preparedStatement.setInt(1,paramId);
+            preparedStatement.setString(2,String.valueOf(gender));
+             resultSet=preparedStatement.executeQuery();
+             if(resultSet.next()==true)
+             {
+                int rangeIdForUpdate=resultSet.getInt("range_id");
+                preparedStatement=connection.prepareStatement("Update parameter_normal_ranges set param_id=?,gender=?,min_age=?,max_age=?, age_type=?,normal_range=?, min_result_val=?, max_result_val=? where range_id=? ");
+            
+            preparedStatement.setInt(1, paramId);
+            preparedStatement.setString(2, String.valueOf(gender));
+            preparedStatement.setInt(3, minAge);
+            preparedStatement.setInt(4, maxAge);
+            preparedStatement.setString(5, ageType);
+            preparedStatement.setString(6, normalRange);
+            
+            if (minRange == null) preparedStatement.setNull(7, java.sql.Types.DECIMAL);
+            else preparedStatement.setBigDecimal(7, minRange);
+            
+            if (maxRange == null) preparedStatement.setNull(8, java.sql.Types.DECIMAL);
+            else preparedStatement.setBigDecimal(8, maxRange);
+            
+            preparedStatement.setInt(9,rangeIdForUpdate);
+        preparedStatement.executeUpdate();
+             }
+             else
+        {
             preparedStatement = connection.prepareStatement("INSERT INTO parameter_normal_ranges (param_id, gender, min_age, max_age, age_type, normal_range, min_result_val, max_result_val) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", Statement.RETURN_GENERATED_KEYS);
             
             preparedStatement.setInt(1, paramId);
@@ -79,8 +117,9 @@ ResultSet rs = stmt.executeQuery("SELECT last_insert_rowid()");
 if (resultSet.next()) {
     rangeId = rs.getLong(1);
 }
- 
 stmt.close();
+        }
+
 
             resultSet.close();
             preparedStatement.close();
@@ -102,8 +141,21 @@ stmt.close();
         int rangeId = parameterNormalRangesDTO.getRangeId();
         int paramId=  parameterNormalRangesDTO.getParamId();
         char gender=parameterNormalRangesDTO.getGender();
-        int minAge=parameterNormalRangesDTO.getMinAge();
-        int maxAge=parameterNormalRangesDTO.getMaxAge();
+        int minAge=0;
+        int maxAge=0;
+        if(gender=='C')
+        {    if(parameterNormalRangesDTO.getMaxAge()>18)
+            {
+             maxAge = 18;
+            if(parameterNormalRangesDTO.getMinAge()>18)   minAge =0;
+            else  minAge =parameterNormalRangesDTO.getMinAge();
+            }
+             
+                    }else
+        {
+            minAge =parameterNormalRangesDTO.getMinAge();
+            maxAge =parameterNormalRangesDTO.getMaxAge();
+        }
         String ageType=parameterNormalRangesDTO.getAgeType();
         String normalRange=parameterNormalRangesDTO.getNormalRange();
         BigDecimal minRange=parameterNormalRangesDTO.getMinRange();
@@ -121,22 +173,21 @@ if(rangeId<=0)
 
            }else
         {
-            preparedStatement = connection.prepareStatement("UPDATE parameter_normal_ranges SET gender=?, min_age=?, max_age=?, age_type=?, normal_range=?, min_result_val=?, max_result_val=? WHERE range_id=?");
-
-
-                   preparedStatement.setString(1,  String.valueOf(gender));
-            preparedStatement.setInt(2, minAge);
-            preparedStatement.setInt(3, maxAge);
-            preparedStatement.setString(4, ageType);
-            preparedStatement.setString(5, normalRange);
+            preparedStatement = connection.prepareStatement("UPDATE parameter_normal_ranges SET param_id=?,gender=?, min_age=?, max_age=?, age_type=?, normal_range=?, min_result_val=?, max_result_val=? WHERE range_id=?");
+                   preparedStatement.setInt(1,paramId);
+                   preparedStatement.setString(2,  String.valueOf(gender));
+            preparedStatement.setInt(3, minAge);
+            preparedStatement.setInt(4, maxAge);
+            preparedStatement.setString(5, ageType);
+            preparedStatement.setString(6, normalRange);
             
-            if (parameterNormalRangesDTO.getMinRange() == null) preparedStatement.setNull(6, java.sql.Types.DECIMAL);
-            else preparedStatement.setBigDecimal(6, minRange);
+            if (parameterNormalRangesDTO.getMinRange() == null) preparedStatement.setNull(7, java.sql.Types.DECIMAL);
+            else preparedStatement.setBigDecimal(7, minRange);
             
-            if (parameterNormalRangesDTO.getMaxRange() == null) preparedStatement.setNull(7, java.sql.Types.DECIMAL);
-            else preparedStatement.setBigDecimal(7,maxRange);
+            if (parameterNormalRangesDTO.getMaxRange() == null) preparedStatement.setNull(8, java.sql.Types.DECIMAL);
+            else preparedStatement.setBigDecimal(8,maxRange);
             
-            preparedStatement.setInt(8, rangeId);
+            preparedStatement.setInt(9, rangeId);
             preparedStatement.executeUpdate();
         }
             

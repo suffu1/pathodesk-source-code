@@ -66,6 +66,7 @@ String labName=labProfile.getLabName().toUpperCase();
 String address=labProfile.getAddress();
 String city=labProfile.getCity();
 String mobile=labProfile.getMobile1();
+String amountInWords="";
 if(labProfile.getMobile2().length()!=0) mobile=mobile+","+labProfile.getMobile2();
 
         if(patientEntry==null) 
@@ -99,9 +100,11 @@ if(labProfile.getMobile2().length()!=0) mobile=mobile+","+labProfile.getMobile2(
         String netBalance=String.valueOf(patientEntry.getNetPayable());
         String advance=String.valueOf(patientEntry.getAdvance());
         String dueAmount=String.valueOf(patientEntry.getNetBalance());
+                amountInWords=NumberToWordsConverter.convertDoubleToWords(patientEntry.getNetBalance());
         
     try
     {
+
     String tempDir=System.getProperty("java.io.tmpdir");
 File pdfFile=new File(tempDir,"receipt.pdf");
 PdfWriter pdfWriter=new PdfWriter(pdfFile);
@@ -663,7 +666,7 @@ cell.add(issuedByLabelPara);
 footerTable.addCell(cell);
 
 
-Paragraph amountInWordPara=new Paragraph("").setTextAlignment(TextAlignment.LEFT).setMargin(0f).setPadding(2f).setFontSize(10f).setFont(PdfFontFactory.createFont(StandardFonts.HELVETICA)); 
+Paragraph amountInWordPara=new Paragraph(amountInWords).setTextAlignment(TextAlignment.LEFT).setMargin(0f).setPadding(2f).setFontSize(10f).setFont(PdfFontFactory.createFont(StandardFonts.HELVETICA)); 
 cell=new Cell();
 cell.setBorderRight(Border.NO_BORDER);
 cell.setBorderTop(Border.NO_BORDER);
@@ -700,4 +703,5 @@ doc.close();
         throw blException;
     }
     }
+
 }

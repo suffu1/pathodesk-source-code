@@ -83,6 +83,9 @@ public class TestParameterRangesModel extends AbstractTableModel {
 
     // Puraane data ko update karne ke liye (Conflict logic ke liye)
     public void updateRange(int rowIndex, ParameterNormalRanges range) {
+        ParameterNormalRanges rangeToUpdate=parameterNormalRangesList.get(rowIndex);
+          range.setRangeId(rangeToUpdate.getRangeId());
+          range.setParamId(rangeToUpdate.getParamId());          
         parameterNormalRangesList.set(rowIndex, range);
         // Table ko batao ki data update hua hai
         fireTableRowsUpdated(rowIndex, rowIndex);

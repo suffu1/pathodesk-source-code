@@ -31,7 +31,9 @@ public class TestMasterListDialog extends JDialog {
     private JLabel searchNotFoundLabel;
     public TestMasterListDialog(Frame parent)throws BLException {
         super(parent, "Test Master LIST", true);
-        setSize(1400+10, 500+100+40+50);
+
+Dimension d=Toolkit.getDefaultToolkit().getScreenSize();
+        setSize(d.width-200, d.height-200);
         setResizable(false);
 
         setLocation(190,30+10+10-5);

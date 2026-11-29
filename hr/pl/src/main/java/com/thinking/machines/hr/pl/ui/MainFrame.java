@@ -1,4 +1,6 @@
     package com.thinking.machines.hr.pl.ui;
+import com.thinking.machines.hr.bl.services.*;
+
     import javax.imageio.*;
     import java.io.*;
     import java.time.*;
@@ -16,6 +18,7 @@
     import javax.swing.table.*;
     import javax.swing.event.*;
     import java.awt.event.*;
+import java.net.*;
     public class MainFrame extends JFrame
     {
         private SoftwareLicense softwareLicense;
@@ -54,6 +57,7 @@
     initComponent();
     setAppearence();
     addListener();
+    addWindowCloseListener();
 
     if(isPlanActive())
     {
@@ -62,29 +66,119 @@
             String labName= labProfile.getLabName();
             String planType=softwareLicense.getPlanType();
             String expiryDate=simpleDateFormat.format(softwareLicense.getExpiryDate());
-            String finalTitle= softwareName+"    |   Licensed To:  "+labName
-                                            +"    |   Current Plan:  "+planType
+            String finalTitle= softwareName+"     |   Licensed To:  "+labName
+                                            +"    |   Last Plan:  "+planType
                                             +"    |   Expires On:  "+expiryDate;
-    this.setTitle(finalTitle);
+    this.setTitle(finalTitle);   
+    }
+    }
+    public void addWindowCloseListener()
+    {
+       this.addWindowListener(new java.awt.event.WindowAdapter() {
+    @Override
+    public void windowClosing(java.awt.event.WindowEvent e) {
         
+        // 1. Internet AND Drive Connection Check
+        if (isInternetConnected() && com.thinking.machines.hr.bl.services.BackupService.isDriveConnected()) {
+            
+            // 2. App ko turant gayab kar do (User khush ho jayega ki jaldi band hui)
+            MainFrame.this.setVisible(false);
+            
+            // 3. Background mein backup karo aur fir Java JVM ko band kar do
+            new Thread(() -> {
+                System.out.println("Auto-Backup running in background...");
+                com.thinking.machines.hr.bl.services.BackupService.uploadDatabaseToDrive();
+                System.out.println("Auto-Backup Finished. Closing JVM.");
+                System.exit(0);
+            }).start();
+            
+        } else {
+            // Agar net nahi hai YA drive connect nahi hai, toh chup-chap band kar do
+            System.out.println("Skipping backup. Closing App...");
+            System.exit(0);
+        }
     }
+});
+    }
+    private boolean isInternetConnected() {
+    try {
+        java.net.URL url = new java.net.URL("http://www.google.com");
+        java.net.URLConnection connection = url.openConnection();
+        connection.connect();
+        return true;
+    } catch (Exception ex) {
+        return false;
+    }
+}
 
+
+private static final String HIDDEN_FILE_PATH = System.getenv("PROGRAMDATA") + "\\WindowsServices\\p_sys.dat";
+private static final String REG_KEY_PATH = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\CLSID\\{8642-4211-8899-PATHODESK}";
+
+private boolean isHiddenFilePresent() {
+    try {
+        File file = new File(HIDDEN_FILE_PATH);
+        return file.exists();
+    } catch (Exception e) {
+        return false;
     }
+}
+
+private void createHiddenFile() {
+    try {
+        File file = new File(HIDDEN_FILE_PATH);
+        if (!file.getParentFile().exists()) {
+            file.getParentFile().mkdirs();
+        }
+        java.io.FileWriter writer = new java.io.FileWriter(file);
+        writer.write(String.valueOf(System.currentTimeMillis()));
+        writer.close();
+
+        java.nio.file.Files.setAttribute(file.toPath(), "dos:hidden", true);
+        java.nio.file.Files.setAttribute(file.toPath(), "dos:system", true);
+    } catch (Exception e) {
+        e.printStackTrace();
+    }
+}
+
+private boolean isRegistryKeyPresent() {
+    try {
+        Process process = Runtime.getRuntime().exec("reg query \"" + REG_KEY_PATH + "\"");
+        int exitCode = process.waitFor();
+        return exitCode == 0;
+    } catch (Exception e) {
+        return false;
+    }
+}
+
+private void createRegistryKey() {
+    try {
+        String cmd = "reg add \"" + REG_KEY_PATH + "\" /v \"TrialStatus\" /t REG_SZ /d \"USED\" /f";
+        Process process = Runtime.getRuntime().exec(cmd);
+        process.waitFor();
+    } catch (Exception e) {
+        e.printStackTrace();
+    }
+}
+
+
     public boolean isPlanActive()  throws BLException
     {
         boolean isPlanActive=false;
 
         
         isPlanActive = softwareLicenseManager.isPlanActive();
-
-
+        System.out.println("Is Plan Active "+isPlanActive);
         if(isPlanActive==false)
         {
             boolean isTrialUsed=false;
             LabProfileManager labProfileManager=LabProfileManagerImpl.getLabProfileManager();
             isTrialUsed=labProfileManager.isTrialUsed();
-            if(isTrialUsed==false)
+            
+            if(isTrialUsed==false &&  !isRegistryKeyPresent() && !isHiddenFilePresent())
             {
+                MainFrame.this.createHiddenFile();
+                MainFrame.this.createRegistryKey();
             
                 boolean isDateCorrected = false; // Yahan real internet check logic aayega
 
@@ -151,14 +245,29 @@
             }
         
         }else
-        {
+        { 
+            //working 
             softwareLicense=softwareLicenseManager.getLicense();
-            String validationString=LicenseValidator.validateKey(softwareLicense.getLicenseKey());
+            LicenseValidator v1=new LicenseValidator();
+            if(softwareLicense.getPlanType().equalsIgnoreCase("Trial")==false)
+            {
+            String validationString=v1.validateKey(softwareLicense.getLicenseKey());
                     if(validationString.equalsIgnoreCase("HARDWARE_MISMATCH"))
-                    {
+                    { 
                         SecurityBlocker.showMacMisMatchPopup(MainFrame.this,"This PathoDesk license is registered to another computer. \n Copying or transferring the software to an unauthorized machine is not allowed. \n Please purchase a new license for this computer to continue.");
+                    }else if(validationString.equalsIgnoreCase("INVALID_FORMAT"))
+                    {
+                        SecurityBlocker.showMacMisMatchPopup(MainFrame.this,"Your License Format is invalid\n, If you already buy actual license so contact with support team: support@pathodesk.in ");
                     }
-                    
+                    else if(validationString.equalsIgnoreCase("EXPIRED"))
+                    {
+                        SecurityBlocker.showInActivePlanPopup(MainFrame.this);
+                    }else  if(validationString.equalsIgnoreCase("TAMPERED_KEY"))
+{
+                            SecurityBlocker.showMacMisMatchPopup(MainFrame.this,"Something is happend wrong with this application\n Please don't try to un-authorized access");
+}
+            }
+
             Date lastRecordedDate=softwareLicense.getLastRecordedDate();
             Date todayDate=new java.util.Date();
 
@@ -181,11 +290,10 @@
                 softwareLicenseManager.updateLRDate(lastRecordedDate);
             }
             
-
-            System.out.println("Your trial plan is active");
         }
         return isPlanActive;
     }
+
     public void initComponent() throws BLException
     {
         SimpleDateFormat simpleDateFormat=new SimpleDateFormat("yyyy/MM/dd");
@@ -236,7 +344,7 @@ public void setAppearence()
     container.setLayout(new BorderLayout());
  
     footerPanel.setPreferredSize(
-        new Dimension(d.width-250+50, 130)
+        new Dimension(d.width-200,130)
     );
  
 
@@ -399,9 +507,10 @@ public void setAppearence()
         private JMenuItem addNewDoctor;
         private JMenuItem addNewTest;
 
-        private JMenuItem aboutPathosync;
+        private JMenuItem aboutPathodesk;
         private JMenuItem sendFeedBack;
         private JMenuItem contactSupport;
+        private JMenuItem termsAndconditions;
 
         MenuBarPanel()
         {
@@ -424,9 +533,10 @@ public void setAppearence()
             addNewDoctor = new JMenuItem("Add New Doctor");
             addNewTest = new JMenuItem("Add New Test/Package");
 
-            aboutPathosync = new JMenuItem("About PathoSync");
+            aboutPathodesk = new JMenuItem("About Pathodesk");
             sendFeedBack = new JMenuItem("Send Feedback");
             contactSupport = new JMenuItem("Contact Support");
+            termsAndconditions=new JMenuItem("Terms & Conditions");
         }
 
         public void setAppearance()
@@ -439,10 +549,10 @@ public void setAppearence()
             masters.add(addNewDoctor);
             masters.add(addNewTest);
 
-            help.add(aboutPathosync);
+            help.add(aboutPathodesk);
             help.add(sendFeedBack);
             help.add(contactSupport);
-
+            help.add(termsAndconditions);
             add(file);
             add(masters);
             add(help);
@@ -451,6 +561,139 @@ public void setAppearence()
 
         public void addListener()
         {
+aboutPathodesk.addActionListener(new ActionListener(){
+    public void actionPerformed(ActionEvent ev)
+    {
+        new Thread(()->{
+
+        try
+        {
+                             String targetUrl = "https://pathodesk.in/#how"; //?v=" + timestamp;
+
+
+if (java.awt.Desktop.isDesktopSupported() && java.awt.Desktop.getDesktop().isSupported(java.awt.Desktop.Action.BROWSE)) {
+        java.awt.Desktop.getDesktop().browse(new java.net.URI(targetUrl));
+    }
+        }catch(Exception e)
+        {
+               JOptionPane.showMessageDialog(MainFrame.this,"There is a problem in redirecting request to about section \n please reach out pathodesk.in how it's work section");
+
+        }
+
+
+    }).start();
+
+    }
+});
+contactSupport.addActionListener(new ActionListener(){
+  public void actionPerformed(ActionEvent ev)
+  {
+    new Thread(()->{
+
+        try
+        {
+                             String targetUrl = "https://pathodesk.in/support"; //?v=" + timestamp;
+
+
+if (java.awt.Desktop.isDesktopSupported() && java.awt.Desktop.getDesktop().isSupported(java.awt.Desktop.Action.BROWSE)) {
+        java.awt.Desktop.getDesktop().browse(new java.net.URI(targetUrl));
+    }
+        }catch(Exception e)
+        {
+               JOptionPane.showMessageDialog(MainFrame.this,"There is a problem in redirecting request to contact support \n please reach out pathodesk.in contact support or \n direct mail to support@pathodesk.in");
+
+        }
+
+
+    }).start();
+  }
+});
+
+termsAndconditions.addActionListener(new ActionListener(){
+  public void actionPerformed(ActionEvent ev)
+  {
+    new Thread(()->{
+
+        try
+        {
+                             String targetUrl = "https://pathodesk.in/terms"; //?v=" + timestamp;
+
+
+if (java.awt.Desktop.isDesktopSupported() && java.awt.Desktop.getDesktop().isSupported(java.awt.Desktop.Action.BROWSE)) {
+        java.awt.Desktop.getDesktop().browse(new java.net.URI(targetUrl));
+    }
+        }catch(Exception e)
+        {
+               JOptionPane.showMessageDialog(MainFrame.this,"There is a problem in redirecting request to contact support \n please reach out pathodesk.in contact support or \n direct mail to support@pathodesk.in");
+
+        }
+
+
+    }).start();
+  }
+});
+
+sendFeedBack.addActionListener(new ActionListener(){
+  public void actionPerformed(ActionEvent ev)
+  {
+    new Thread(()->{
+
+        try
+        {
+                             String targetUrl = "https://pathodesk.in/Feedback"; //?v=" + timestamp;
+
+
+if (java.awt.Desktop.isDesktopSupported() && java.awt.Desktop.getDesktop().isSupported(java.awt.Desktop.Action.BROWSE)) {
+        java.awt.Desktop.getDesktop().browse(new java.net.URI(targetUrl));
+    }
+        }catch(Exception e)
+        {
+               JOptionPane.showMessageDialog(MainFrame.this,"There is a problem in redirecting request to contact support \n please reach out pathodesk.in contact support or \n direct mail to support@pathodesk.in");
+
+        }
+
+
+    }).start();
+  }
+});
+
+
+            backupData.addActionListener(new java.awt.event.ActionListener() {
+    @Override
+    public void actionPerformed(java.awt.event.ActionEvent e) {
+        
+        // Check 1: Kya Drive connected hai?
+        if (com.thinking.machines.hr.bl.services.BackupService.isDriveConnected()) {
+            
+            javax.swing.JOptionPane.showMessageDialog(MainFrame.this, 
+                "Backup process started in the background.", "Backup", javax.swing.JOptionPane.INFORMATION_MESSAGE);
+            
+            // Thread mein chala rahe hain taaki App hang na ho
+            new Thread(() -> {
+                com.thinking.machines.hr.bl.services.BackupService.uploadDatabaseToDrive();
+            }).start();
+            
+        } else {
+            // Check 2: Connected nahi hai, toh user se pucho
+            int choice = javax.swing.JOptionPane.showConfirmDialog(MainFrame.this,
+                    "Google Drive is not connected. Do you want to connect it now for backups?",
+                    "Connect Drive", javax.swing.JOptionPane.YES_NO_OPTION);
+            
+            if (choice == javax.swing.JOptionPane.YES_OPTION) {
+                try {
+                    com.thinking.machines.hr.bl.services.BackupService.authenticateDrive();
+                    javax.swing.JOptionPane.showMessageDialog(MainFrame.this, 
+                        "Successfully Connected! Please click 'Backup' again to upload your data.");
+                } catch (Exception ex) {
+                    javax.swing.JOptionPane.showMessageDialog(MainFrame.this, 
+                        "Connection Failed: " + ex.getMessage(), "Error", javax.swing.JOptionPane.ERROR_MESSAGE);
+                }
+            }
+        }
+    }
+});
+
+
             changePassword.addActionListener(new ActionListener()
             {
                 public void actionPerformed(ActionEvent ev)
@@ -480,7 +723,7 @@ public void setAppearence()
                 public void actionPerformed(ActionEvent ev)
                 {
                     LoginUI loginUI = new LoginUI();
-
+                      loginUI.setExtendedState(JFrame.MAXIMIZED_BOTH);
                     loginUI.setVisible(true);
                     dispose();
                 }
@@ -784,6 +1027,7 @@ public void setAppearence()
         public void actionPerformed(ActionEvent ev)
         {
             LoginUI loginUI=new LoginUI();
+            loginUI.setExtendedState(JFrame.MAXIMIZED_BOTH);
             loginUI.setVisible(true);
             dispose();
         }
@@ -985,10 +1229,10 @@ public void setAppearence()
 
     //company details
     JLabel softwareDevelopByHeadingLabel=new JLabel("Software Developed By:  ");
-    JLabel companyNameLabel=new JLabel("Sufiyan Nagori ");
-    JLabel supportNOLabel=new JLabel("Support No : +91-9425418078  ");
-    JLabel emailLabel=new JLabel("Email : sufiyann904@gmail.com  ");
-    JLabel websiteNameLabel=new JLabel("Website : www.XYZ.com   ");
+    JLabel companyNameLabel=new JLabel("Dakhni-Technologies ");
+    JLabel supportNOLabel=new JLabel("Support No : +91-XXXXX XXXXX  ");
+    JLabel emailLabel=new JLabel("Email : support@pathodesk.in ");
+    JLabel websiteNameLabel=new JLabel("Website : www.pathodesk.in  ");
 
     softwareDevelopByHeadingLabel.setHorizontalAlignment(SwingConstants.RIGHT);
     companyNameLabel.setHorizontalAlignment(SwingConstants.RIGHT);
@@ -1015,8 +1259,10 @@ public void setAppearence()
     Dimension d=Toolkit.getDefaultToolkit().getScreenSize();
     setLocation(0,d.height-270);
     }
+
     public void addListener()
     {
     }
     }
+
     } 

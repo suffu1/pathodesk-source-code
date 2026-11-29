@@ -138,7 +138,6 @@ public java.util.List<PatientTestResults> DSGetByLabNoAndTestId(int labNo,int te
 
 public java.util.List<PatientTestResults> DSGetByLabNo(int labNo) throws BLException
 {
-System.out.println(labNo);
     List<PatientTestResults> patientTestResultsList=new ArrayList<>();
     try
     {
@@ -162,6 +161,24 @@ System.out.println(labNo);
     blException.setGenericException(daoException.getMessage());
     throw blException;
 }
+}
+
+public void deleteByLabNoAndParamId(int labNo,int paramId) throws BLException
+{
+
+    BLException blException=new BLException();
+    if(labNo<=0) blException.addException("labNo","Invalid lab No"+labNo);
+        if(paramId<=0) blException.addException("paramId","Invalid parameter Id "+paramId);
+        if(blException.hasExceptions()) throw blException;
+try
+    {
+        PatientTestResultsDAO patientTestResultsDAO=new PatientTestResultsDAOImpl();
+         patientTestResultsDAO.deleteByLabNoAndParamId(labNo,paramId);
+    }catch(DAOException daoException)
+    {   
+        blException.setGenericException(daoException.getMessage());
+        throw blException;
+    }
 
 }
 
@@ -170,7 +187,7 @@ public void deleteByLabNoAndTestId(int labNo, int testId) throws BLException
     try
     {
         PatientTestResultsDAO patientTestResultsDAO=new PatientTestResultsDAOImpl();
-        // patientTestResultsDAO.deleteByLabNoAndTestId(labNo,testId);
+         patientTestResultsDAO.deleteByLabNoAndTestId(labNo,testId);
     }catch(DAOException daoException)
     {   
         BLException blException=new BLException();

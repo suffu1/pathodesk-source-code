@@ -120,6 +120,7 @@ public class LabProfileManagerImpl implements LabProfileManager
         {
             email=email.trim();
 if(email.length()==0)blException.addException("email","Email required");
+        if(email.contains("@")==false) blException.addException("email","Please enter Valid email");
         }
 
 
@@ -322,11 +323,7 @@ labProfileDAO.update(labProfileDTO);
         {
     LabProfileDAO labProfileDAO=new LabProfileDAOImpl();
 dslabProfile=labProfileDAO.getProfile();
-        }catch(DAOException daoException)
-        {
-blException.setGenericException(daoException.getMessage());
-throw blException;
-        }
+
         if(dslabProfile!=null)
         {
 labProfile=new LabProfileImpl();
@@ -341,12 +338,17 @@ labProfile=new LabProfileImpl();
     labProfile.setOwnerName(dslabProfile.getOwnerName());
     labProfile.setUserName(dslabProfile.getUserName());
     labProfile.setPassword(dslabProfile.getPassword());
+ return labProfile;
         }else
 {
     blException.setGenericException("Please login and authenticate than try again");
     throw blException;
 }
-return labProfile;
+        }catch(DAOException daoException)
+        {
+blException.setGenericException(daoException.getMessage());
+throw blException;
+        }
     }
     public LabProfile loadDataInMaps(String userName,String password) throws BLException
     {

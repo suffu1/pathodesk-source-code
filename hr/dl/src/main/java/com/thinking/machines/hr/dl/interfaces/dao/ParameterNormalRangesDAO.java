@@ -9,7 +9,7 @@ public interface ParameterNormalRangesDAO {
     public void add(ParameterNormalRangesDTO parameterNormalRangesDTO, Connection connection) throws DAOException;
     public void update(ParameterNormalRangesDTO parameterNormalRangesDTO,Connection connection) throws DAOException;
     public void delete(int rangeId,Connection connection) throws DAOException;
-    
+
     public List<ParameterNormalRangesDTO> getAll() throws DAOException;
     public ParameterNormalRangesDTO getById(int rangeId) throws DAOException;
     

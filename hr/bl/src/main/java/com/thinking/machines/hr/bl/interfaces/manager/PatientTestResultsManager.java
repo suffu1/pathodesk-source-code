@@ -8,7 +8,7 @@ public interface PatientTestResultsManager
 {
 public void addPatientTestResults(PatientTestResults patientTestResults) throws BLException;
 public void updatePatientTestResults(PatientTestResults patientTestResults) throws BLException;
-
+public void deleteByLabNoAndParamId(int labNo,int paramId) throws BLException;
 public void deleteByLabNoAndTestId(int labNo, int testId) throws BLException;
 public void deleteByLabNo(int labNo) throws BLException;
 public java.util.List<PatientTestResults> DSGetByLabNo(int labNo) throws BLException;

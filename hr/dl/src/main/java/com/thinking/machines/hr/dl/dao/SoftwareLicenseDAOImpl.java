@@ -146,6 +146,27 @@ throw new DAOException(exception.getMessage());
  }
 
 }
+public boolean licenseExists() throws DAOException
+{
+       boolean licenceExists=false;
+        Connection connection=null;
+ PreparedStatement preparedStatement=null;
+ ResultSet resultSet=null;
+ try
+ {
+        connection=DAOConnection.getConnection();
+        preparedStatement= connection.prepareStatement("Select * from software_license");
+        resultSet=preparedStatement.executeQuery();      
+        return resultSet.next();
+        
+ }catch(SQLException sqlException)
+ {
+        throw new DAOException(sqlException.getMessage());
+ }finally
+ {
+        DAOConnection.closeConnection(resultSet,preparedStatement,connection);
+ }
+}
 public void updateLRDate(java.util.Date date) throws DAOException
 {
        Connection connection=null;
@@ -191,8 +212,10 @@ public SoftwareLicenseDTO getLicense() throws DAOException
  {
         connection=DAOConnection.getConnection();
         preparedStatement= connection.prepareStatement("Select * from software_license");
+        
         resultSet=preparedStatement.executeQuery();
         int id=0;
+        String licenseKey="";
         String planType="";
         String aDate="";
         String eDate="";
@@ -202,6 +225,7 @@ public SoftwareLicenseDTO getLicense() throws DAOException
             return softwareLicenseDTO;
         }
         id=resultSet.getInt("id");
+        licenseKey=resultSet.getString("license_key");
              planType=resultSet.getString("plan_type");
              aDate=resultSet.getString("activation_date");
              eDate=resultSet.getString("expiry_date");
@@ -214,7 +238,7 @@ public SoftwareLicenseDTO getLicense() throws DAOException
         
         softwareLicenseDTO.setId(id);
         softwareLicenseDTO.setPlanType(planType);
-
+        
         java.util.Date activationDate=null;
         java.util.Date expiryDate=null;
         java.util.Date lastRecordedDate=null;
@@ -228,6 +252,7 @@ try
        {
         throw new DAOException(parseException.getMessage());
        }
+ softwareLicenseDTO.setLicenseKey(licenseKey);
               softwareLicenseDTO.setActivationDate(activationDate);
         softwareLicenseDTO.setExpiryDate(expiryDate);
         softwareLicenseDTO.setLastRecordedDate(lastRecordedDate);

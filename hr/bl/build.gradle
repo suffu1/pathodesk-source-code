@@ -13,4 +13,9 @@ repositories {
 
 dependencies {
 implementation files('../common/build/libs/common.jar', '../dl/build/libs/dl.jar')
+
+implementation fileTree(
+        dir: 'lib',
+        include: ['*.jar']
+    )
 }

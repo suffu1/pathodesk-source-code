@@ -125,7 +125,7 @@ public class PatientEntryChooseTestModel extends AbstractTableModel
  Collections.sort(this.testParametersList,new Comparator<TestParameters>(){
     public int compare(TestParameters left,TestParameters right)
     {
-        return left.getParamName().toUpperCase().compareTo(right.getParamName().toUpperCase());
+        return left.getDisplayOrder()-(right.getDisplayOrder());
     }
  });
  fireTableDataChanged();

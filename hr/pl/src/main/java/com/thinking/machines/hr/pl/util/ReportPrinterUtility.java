@@ -1,4 +1,5 @@
-  package com.thinking.machines.hr.pl.util;
+package com.thinking.machines.hr.pl.util;
+import java.awt.Toolkit;
 import com.itextpdf.layout.element.Paragraph;
 import com.itextpdf.kernel.pdf.*;
 import com.itextpdf.layout.*;
@@ -30,7 +31,104 @@ import java.text.*;
 
 public class ReportPrinterUtility
 {            
-public static void generateAndPrintReport(int labNo,java.util.List<PrintTestName> testNameList,boolean isPrintDirectly,boolean isHeader) throws BLException
+
+// FIX 1: Main Header Event Handler for Page 2 onwards
+// Header aur Footer dono images ko handle karne ke liye Event Handler
+
+
+
+
+// 1. Har page ke top par Header image draw karne ke liye
+private static class HeaderEventHandler implements com.itextpdf.kernel.events.IEventHandler {
+    @Override
+    public void handleEvent(com.itextpdf.kernel.events.Event event) {
+        PdfDocumentEvent docEvent = (PdfDocumentEvent) event;
+        PdfPage page = docEvent.getPage();
+        PdfDocument pdfDoc = docEvent.getDocument();
+
+        try {
+            PdfCanvas pdfCanvas = new PdfCanvas(page.newContentStreamAfter(), page.getResources(), pdfDoc);
+            com.itextpdf.kernel.geom.Rectangle pageSize = page.getPageSize();
+
+            float headerHeight = 100f; 
+            float topY = pageSize.getTop() - headerHeight;
+
+            Canvas headerCanvas = new Canvas(pdfCanvas, pdfDoc, new com.itextpdf.kernel.geom.Rectangle(0, topY, pageSize.getWidth(), headerHeight));
+            Image headerImg = new Image(ImageDataFactory.create(ReportPrinterUtility.class.getResource("/icons/header.png")));
+            headerImg.scaleAbsolute(pageSize.getWidth(), headerHeight);
+            headerCanvas.add(headerImg);
+            headerCanvas.close();
+
+        } catch (Exception ex) {
+            ex.printStackTrace();
+        }
+    }
+}
+
+// 2. Har page ke bottom par Footer image aur text draw karne ke liye
+private static class FooterEventHandler implements com.itextpdf.kernel.events.IEventHandler {
+    private int totalPages;
+    private String mobile;
+
+    public FooterEventHandler(int totalPages, String mobile) {
+        this.totalPages = totalPages;
+        this.mobile = mobile;
+    }
+
+    @Override
+    public void handleEvent(com.itextpdf.kernel.events.Event event) {
+        PdfDocumentEvent docEvent = (PdfDocumentEvent) event;
+        PdfPage page = docEvent.getPage();
+        PdfDocument pdfDoc = docEvent.getDocument();
+        int pageNum = pdfDoc.getPageNumber(page);
+
+        try {
+            PdfCanvas pdfCanvas = new PdfCanvas(page.newContentStreamAfter(), page.getResources(), pdfDoc);
+            com.itextpdf.kernel.geom.Rectangle pageSize = page.getPageSize();
+
+            float footerHeight = 35f; 
+
+            // Footer Image
+// Footer Image Canvas (Height = 35f)
+Canvas footerCanvas = new Canvas(pdfCanvas, pdfDoc, new com.itextpdf.kernel.geom.Rectangle(0, 0, pageSize.getWidth(), 35f));
+Image footerImg = new Image(ImageDataFactory.create(ReportPrinterUtility.class.getResource("/icons/footer.png")));
+footerImg.scaleAbsolute(pageSize.getWidth(), 35f);
+footerCanvas.add(footerImg);
+footerCanvas.close();
+
+// Text Canvas - Ise footer ke just upar (Y = 36f) ya footer ke andar properly set karo
+Canvas textCanvas = new Canvas(pdfCanvas, pdfDoc, new com.itextpdf.kernel.geom.Rectangle(12, 36f, pageSize.getWidth() - 24, 20f));
+            
+            Table footerTextTable = new Table(new float[]{1f, 1f});
+            footerTextTable.useAllAvailableWidth();
+Paragraph pageNoPara = new Paragraph("Page " + pageNum)
+        .setFontSize(9f)
+        .setTextAlignment(TextAlignment.LEFT)
+        .setFontColor(new DeviceRgb(70, 70, 70));
+
+            Paragraph labTechPara = new Paragraph("Lab Technician")
+                    .setFontSize(10f)
+                    .setBold()
+                    .setTextAlignment(TextAlignment.RIGHT)
+                    .setFontColor(new DeviceRgb(30, 30, 70));
+
+            Cell cell1 = new Cell().add(pageNoPara).setBorder(Border.NO_BORDER).setVerticalAlignment(VerticalAlignment.MIDDLE);
+            Cell cell2 = new Cell().add(labTechPara).setBorder(Border.NO_BORDER).setVerticalAlignment(VerticalAlignment.MIDDLE);
+
+            footerTextTable.addCell(cell1);
+            footerTextTable.addCell(cell2);
+
+            textCanvas.add(footerTextTable);
+            textCanvas.close();
+
+        } catch (Exception ex) {
+            ex.printStackTrace();
+        }
+    }
+}
+
+
+public static void   generateAndPrintReport(int labNo,java.util.List<PrintTestName> testNameList,boolean isPrintDirectly,boolean isHeader,boolean generateQR,PrintOptionsDialog printOptionsDialog) throws BLException
 {
   BLException blException=new BLException();
 java.util.Map<Integer,PrintTestName> testMasterMapToPrint=new HashMap<>();
@@ -58,7 +156,7 @@ else
 
 PatientEntryManager patientEntryManager=PatientEntryManagerImpl.getPatientEntryManager();
 PatientEntry patientEntry=patientEntryManager.DSGetByLabNo(labNo);
-String patientName=patientEntry.getPatientName();
+String patientName=patientEntry.getTitle()+". "+patientEntry.getPatientName().toUpperCase();
 int actualAge=patientEntry.getAge();
 String ageType=String.valueOf(patientEntry.getAgeType());
 String gender=String.valueOf(patientEntry.getGender());
@@ -119,7 +217,9 @@ testParameters=testParametersManager.getByParamId(patientTestResults.getParamId(
     Image trustLogo=new Image(ImageDataFactory.create(ReportPrinterUtility.class.getResource("/icons/trusted.png"))).scaleToFit(17.5f,17.5f);
     Image phoneLogo=new Image(ImageDataFactory.create(ReportPrinterUtility.class.getResource("/icons/phone.png"))).scaleToFit(10f,10f);
     Image mailLogo=new Image(ImageDataFactory.create(ReportPrinterUtility.class.getResource("/icons/mail.png"))).scaleToFit(10f,10f);                      
-    Image qrCodeLogo=new Image(ImageDataFactory.create(ReportPrinterUtility.class.getResource("/icons/qr-code.png"))).scaleToFit(40f,40f);         
+    Image emptyBarCode=new Image(ImageDataFactory.create(ReportPrinterUtility.class.getResource("/icons/emptyBarCode.png"))).scaleToFit(40f,40f);                      
+    Image header=new Image(ImageDataFactory.create(ReportPrinterUtility.class.getResource("/icons/header.png"))).scaleToFit(700f,100f);
+    Image qrCodeLogo=null;         
     try
     {
 
@@ -205,6 +305,8 @@ Table greenStrip=new Table(1);
 greenStrip.useAllAvailableWidth();
 greenStrip.setMarginTop(1f);
  
+Paragraph headerPara=new Paragraph();
+headerPara.add(header);
 Paragraph websitePara=new Paragraph("www.pathodesk.com").setFontColor(ColorConstants.WHITE).setFontSize(8.2f);
 
 Text patientNameText=new Text(patientName);
@@ -213,7 +315,7 @@ float patientDetailsTableColumnWidths[]={1.8f,0.65f,0.32f,2.32f,2.25f};
 Table patientDetailsTable=new Table(UnitValue.createPercentArray(patientDetailsTableColumnWidths));
 patientDetailsTable.useAllAvailableWidth();
 Paragraph patientNamePara=new Paragraph(patientNameText);
-patientNamePara.setFontSize(13.5f);
+patientNamePara.setFontSize(12.5f);
 patientNamePara.setMarginTop(4f);
 patientNamePara.setFont(PdfFontFactory.createFont(StandardFonts.HELVETICA_BOLD));
 
@@ -255,7 +357,7 @@ Paragraph drNamePara=new  Paragraph(refBy).setFont(PdfFontFactory.createFont(Sta
 Paragraph refByPara=new Paragraph();
 refByPara.setMarginTop(4f);
 refByPara.add(refByLabel);
-refByPara.setFontSize(11.5f);
+refByPara.setFontSize(10.5f);
 refByPara.add(drNamePara);
 
 
@@ -298,28 +400,51 @@ Paragraph unitPara=new Paragraph("Unit").setFont(PdfFontFactory.createFont(Stand
 int totalNoOfPages=testMasterMapToPrint.size();
 
 // FIX 2: Dynamic Folder Creation aur Relative Path
-String userHome=System.getProperty("user.home");
-File reportDir = new File(userHome,"Patient Report");
+String userHome = System.getProperty("user.home");
+File reportDir = new File(userHome + File.separator + "PathoDesk_Data" + File.separator + "Patient_Reports");
 if (!reportDir.exists()) {
-    reportDir.mkdirs(); // Folder agar exist nahi karta toh naya bana dega
+    reportDir.mkdirs();
 }
 File pdfFile = new File(reportDir, "patientReport" + labNo + patientEntry.getPatientName() + ".pdf");
 
-PdfWriter pdfWriter=new PdfWriter(pdfFile);
-PdfDocument pdfDocument=new PdfDocument(pdfWriter);
+WriterProperties properties = new WriterProperties();
+properties.setFullCompressionMode(true);
+properties.setCompressionLevel(9);
+
+PdfWriter pdfWriter = new PdfWriter(pdfFile.getAbsolutePath(), properties);
+PdfDocument pdfDocument = new PdfDocument(pdfWriter);
+
+// 1. Google Drive Placeholder Link
+String driveLink = DriveReportService.createPlaceholderAndGetLink(pdfFile);
+
+// 2. Memory-based QR Code Image (Disk par file lock nahi banta)
+qrCodeLogo = DriveReportService.generateQRCodeImage(driveLink);
+if (qrCodeLogo == null) {
+    qrCodeLogo = emptyBarCode;
+}
+
+Document doc = new Document(pdfDocument);
+doc.setMargins(100f, 10f, 90f, 10f);
+Cell cell=null;
 if(isHeader)
 {
-pdfDocument.addEventHandler(PdfDocumentEvent.END_PAGE,new FooterEventHandler(totalNoOfPages,mobile));
+  pdfDocument.addEventHandler(PdfDocumentEvent.START_PAGE, new HeaderEventHandler());
+    pdfDocument.addEventHandler(PdfDocumentEvent.END_PAGE,new FooterEventHandler(totalNoOfPages,mobile));
+  // Yahan apna naya page 2 wala handler laga diya
+//  pdfDocument.addEventHandler(PdfDocumentEvent.START_PAGE, new MainHeaderEventHandler(labNameP1, labNameP2, mobile, email, address));
+//   doc.setMargins(0f, 0f, 0f, 0f);
+// header.setAutoScale(true);
+// doc.setMargins(10f, 10f, 90f, 10f);
+// doc.add(header);
+}else
+{
+  doc.setMargins(117f, 10f, 90f, 10f);
 }
-Document doc=new Document(pdfDocument);
-doc.setMargins(10f,10f,10f,10f);
-
-
 
 TestMaster testMaster=null;
-Cell cell=null;
 
-if(isHeader)
+
+if(false)
 {
  cell=new Cell().add(trustLogoPara);
 cell.setBorder(Border.NO_BORDER);
@@ -379,12 +504,12 @@ cell.setPaddingTop(3f);
 cell.setPaddingBottom(3f);
  greenStrip.addCell(cell);
 doc.add(greenStrip);
-}
-else
-{
-  patientDetailsTable.setMarginTop(105f);
-}
 
+// FIX 3: Jaise hi page 1 ka header draw ho jaye, agle pages ke liye top margin 135f kar do
+// Taaki test data aur naya header apas mein takraye nahi
+doc.setMargins(135f, 10f, 90f, 10f);
+
+}
 cell=new Cell();
 cell.setBorder(Border.NO_BORDER);
 cell.setBorderBottom(new SolidBorder(ColorConstants.LIGHT_GRAY,1f));
@@ -396,16 +521,17 @@ cell.add(sexPara);
 cell.add(labNoPara);
 patientDetailsTable.addCell(cell);
 
-cell=new Cell();
-cell.setBorder(Border.NO_BORDER);
-cell.setBorderRight(new SolidBorder(ColorConstants.LIGHT_GRAY,1f));
-cell.setBorderBottom(new SolidBorder(ColorConstants.LIGHT_GRAY,1f));
-cell.setBorderTop(new SolidBorder(ColorConstants.LIGHT_GRAY,1f));
-cell.add(qrCodeLogo);
-cell.setBorderBottom(Border.NO_BORDER);
-cell.setVerticalAlignment(VerticalAlignment.MIDDLE);
-cell.setTextAlignment(TextAlignment.RIGHT);
-patientDetailsTable.addCell(cell);
+Cell qrCodeCell=new Cell();
+qrCodeCell.setBorder(Border.NO_BORDER);
+qrCodeCell.setBorderRight(new SolidBorder(ColorConstants.LIGHT_GRAY,1f));
+qrCodeCell.setBorderBottom(new SolidBorder(ColorConstants.LIGHT_GRAY,1f));
+qrCodeCell.setBorderTop(new SolidBorder(ColorConstants.LIGHT_GRAY,1f));
+if(qrCodeLogo==null) qrCodeCell.add(new Paragraph(""));
+else qrCodeCell.add(qrCodeLogo);
+qrCodeCell.setBorderBottom(Border.NO_BORDER);
+qrCodeCell.setVerticalAlignment(VerticalAlignment.MIDDLE);
+qrCodeCell.setTextAlignment(TextAlignment.RIGHT);
+patientDetailsTable.addCell(qrCodeCell);
 
 cell=new Cell();
 cell.setBorder(Border.NO_BORDER);
@@ -437,8 +563,6 @@ cell.setTextAlignment(TextAlignment.RIGHT);
 patientDetailsTable.addCell(cell);
 doc.add(patientDetailsTable);
 
-
-
 int i=0;
 for(Map.Entry<Integer,PrintTestName> entry : testMasterMapToPrint.entrySet())
 {
@@ -454,9 +578,7 @@ reportTable.useAllAvailableWidth();
 
 Table testNameTable=new Table(1);
 testNameTable.useAllAvailableWidth();
-Table reportTableHeader=new Table(UnitValue.createPercentArray(reportTableColumnWidths));
-reportTableHeader.useAllAvailableWidth();
-
+testNameTable.setKeepWithNext(true); // FIX 4: Test naam table ke saath hi rahega
 
 Paragraph testNamePara=new Paragraph();
 testNamePara.setPadding(4f);
@@ -475,42 +597,42 @@ cell.setBorderBottom(new SolidBorder(ColorConstants.LIGHT_GRAY,1f));
 testNameTable.addCell(cell);
 doc.add(testNameTable);
 
+// FIX 5: Alag Table banane ki jagah same table mein addHeaderCell kiya hai
 cell=new Cell();
 cell.setBorder(Border.NO_BORDER);
+cell.setBorderTop(new SolidBorder(ColorConstants.LIGHT_GRAY,1f));
 cell.setBorderBottom(new SolidBorder(ColorConstants.LIGHT_GRAY,1f));
-
 cell.add(investigationPara);
-cell.setBorder(Border.NO_BORDER);
-
-reportTableHeader.addCell(cell);
-
+reportTable.addHeaderCell(cell);
 
 cell=new Cell();
 cell.setBorder(Border.NO_BORDER);
+cell.setBorderTop(new SolidBorder(ColorConstants.LIGHT_GRAY,1f));
 cell.setBorderBottom(new SolidBorder(ColorConstants.LIGHT_GRAY,1f));
 cell.add(resultPara);
-reportTableHeader.addCell(cell);
+reportTable.addHeaderCell(cell);
 
 cell=new Cell();
 cell.setBorder(Border.NO_BORDER);
-
+cell.setBorderTop(new SolidBorder(ColorConstants.LIGHT_GRAY,1f));
 cell.setBorderBottom(new SolidBorder(ColorConstants.LIGHT_GRAY,1f));
-reportTableHeader.addCell(cell);
+reportTable.addHeaderCell(cell);
 
 cell=new Cell();
+
 cell.setBorder(Border.NO_BORDER);
+cell.setBorderTop(new SolidBorder(ColorConstants.LIGHT_GRAY,1f));
 cell.setBorderBottom(new SolidBorder(ColorConstants.LIGHT_GRAY,1f));
 cell.add(referenceValuePara); 
-reportTableHeader.addCell(cell);
-
+reportTable.addHeaderCell(cell);
 
 cell=new Cell();
 cell.setBorder(Border.NO_BORDER);
+cell.setBorderTop(new SolidBorder(ColorConstants.LIGHT_GRAY,1f));
 cell.setBorderBottom(new SolidBorder(ColorConstants.LIGHT_GRAY,1f));
 cell.add(unitPara);
-reportTableHeader.addCell(cell);
+reportTable.addHeaderCell(cell);
 
-doc.add(reportTableHeader);
 
 cell=new Cell();
 cell.setBorder(Border.NO_BORDER);
@@ -551,11 +673,11 @@ parameterNormalRangesList=parameterNormalRangesManager.DSGetByParamId(param.getP
       }
     }
   
-      
-        if(range.getNormalRange()==null) {
-            normalRangePara=new Paragraph("N/A").setFontColor(new DeviceRgb(30,30,30)).setFontSize(9.5f);
-        } else {
+      if (range == null || range.getNormalRange() == null) {
+    normalRangePara = new Paragraph("N/A").setFontColor(new DeviceRgb(30, 30, 30)).setFontSize(9.5f);
+}else {
             normalRangePara=new Paragraph(range.getNormalRange()).setFontColor(new DeviceRgb(30,30,30)).setFontSize(9.5f);
+
 
 if(patientTestResults.getObservedValue()!=null && !patientTestResults.getObservedValue().trim().isEmpty() && range.getMinRange()!=null && range.getMaxRange()!=null)
 {
@@ -582,6 +704,11 @@ if(patientTestResults.getObservedValue()!=null && !patientTestResults.getObserve
   System.out.println(npe.getMessage());
 }
 }
+if(patientTestResults.getIsAbnormal()==true)
+{
+      resultColor=new DeviceRgb(255,0,0);
+      isAbnormal=true;
+}
 }
     
     }else
@@ -604,7 +731,7 @@ continue;
     cell.setPadding(1.1f);
         cell.setBorder(Border.NO_BORDER);
         
-        if(patientTestResults.getObservedValue()==null)    cell.add(new Paragraph("N/A").setFontColor(new DeviceRgb(30,30,30)).setFontSize(9.5f));
+        if(patientTestResults.getObservedValue()==null || patientTestResults.getObservedValue().length()==0)    cell.add(new Paragraph("N/A").setFontColor(new DeviceRgb(30,30,30)).setFontSize(9.5f));
     else 
     {
     if(isAbnormal)
@@ -663,22 +790,33 @@ cell.setBorderBottom(new SolidBorder(ColorConstants.LIGHT_GRAY,1f));
 cell.add(new Paragraph(comment).setFontColor(new DeviceRgb(30,30,30)).setFontSize(9.5f).setMarginLeft(5f));
 reportTable.addCell(cell);
 }
-
-if(i==testMasterMapToPrint.size())
-{
-cell=new Cell(1,5);
-cell.add(new Paragraph("*******End of Report********").setFontColor(new DeviceRgb(30,30,30)).setFontSize(6f));
-cell.setBorder(Border.NO_BORDER);
-cell.setBorderTop(new SolidBorder(ColorConstants.LIGHT_GRAY,1f));
-cell.setTextAlignment(TextAlignment.CENTER);
-reportTable.addCell(cell);
-}
+   
 doc.add(reportTable);
 }
 
+Table endTable = new Table(1);
+endTable.useAllAvailableWidth();
+endTable.setMarginTop(0f);
+endTable.setMarginBottom(0f);
 
+Paragraph endPara = new Paragraph("*******End of Report********")
+        .setFontColor(new DeviceRgb(30,30,30))
+        .setFontSize(7.5f)
+        .setMargin(0f);
+
+Cell endCell = new Cell().add(endPara);
+endCell.setBorder(Border.NO_BORDER);
+endCell.setBorderTop(new SolidBorder(ColorConstants.LIGHT_GRAY, 0.5f));
+endCell.setTextAlignment(TextAlignment.CENTER);
+endCell.setPadding(1f);
+endTable.addCell(endCell);
+
+doc.add(endTable);
 doc.close();
-String sumatraExePath="libs/SumatraPDF.exe";
+
+DriveReportService.updateFileContent(driveLink,pdfFile);
+if(generateQR==false)
+{
 if(Desktop.isDesktopSupported())
 {
   Desktop.getDesktop().open(pdfFile);
@@ -687,8 +825,21 @@ else
 {
   blException.setGenericException("PDF File not found at: " +pdfFile.getAbsolutePath());
 }
+}else
+{
+// Purane code (qrCodeFile) ki jagah ye replace karein:
+java.awt.Image qrCodeImageForDialog = null;
 
+if (driveLink == null || driveLink.isEmpty()) {
+    qrCodeImageForDialog = Toolkit.getDefaultToolkit().createImage(ReportPrinterUtility.class.getResource("/icons/barCodeError.png"));
+} else {
+    // Direct link se memory mein QR code Image banegi (File ki zaroorat nahi)
+    com.itextpdf.barcodes.BarcodeQRCode qrCode = new com.itextpdf.barcodes.BarcodeQRCode(driveLink);
+    qrCodeImageForDialog = qrCode.createAwtImage(java.awt.Color.BLACK, java.awt.Color.WHITE)
+                                  .getScaledInstance(200, 200, java.awt.Image.SCALE_SMOOTH);
+}
 
+printOptionsDialog.setQrCode(qrCodeImageForDialog);}
     }catch(FileNotFoundException fileNotFoundException)
     {
  blException.setGenericException(fileNotFoundException.getMessage());
@@ -702,54 +853,36 @@ else
  
     }
 }
-
-public static void sendReportViaWhatsapp(int labNo,String patientName,String mobileNo)throws BLException
-{
-  
-  BLException blException=new BLException();
-    if(mobileNo==null)
-  {
-    blException.setGenericException("Mobile no required");
-    throw blException;
-  }
-  try
-  {
-    // FIX 3: Relative path ko match kar diya gaya hai
-    File reportDir = new File("PatientReport");
-    File pdfFile = new File(reportDir, "patientReport" + labNo + patientName + ".pdf"); 
-    
-if(!pdfFile.exists())
-  {
-    blException.setGenericException("Please click 'print report' for generate pdf before sending");
-    throw blException;
-  }
-
-  String phoneWithCode="91"+mobileNo.trim();
-  String url="https://web.whatsapp.com/send?phone="+phoneWithCode;
-      
-  if(Desktop.isDesktopSupported())
-  {
-    Desktop desktop=Desktop.getDesktop();
-    if(desktop.isSupported(Desktop.Action.BROWSE)){
-      desktop.browse(new java.net.URI(url));
-          
+public static void sendReportViaWhatsapp(int labNo, String patientName, String mobileNo) throws BLException {
+    BLException blException = new BLException();
+    if (mobileNo == null) {
+        blException.setGenericException("Mobile no required");
+        throw blException;
     }
-
-    if(desktop.isSupported(Desktop.Action.OPEN))
-  {
+    try {
+        String userHome = System.getProperty("user.home");
+        File reportDir = new File(userHome + File.separator + "PathoDesk_Data" + File.separator + "Patient_Reports");
+        File pdfFile = new File(reportDir, "patientReport" + labNo + patientName + ".pdf"); 
         
-    desktop.open(pdfFile.getParentFile());
-  }
-  }
-  else
-  {
-    
-    blException.setGenericException("Desktop feature are not supported on this system");
-    throw blException;
-  }
-  }catch(Exception exception)
-  {
-    blException.setGenericException("Probem while opening mobile No :"+exception.getMessage());
-  }
+        if (!pdfFile.exists()) {
+            blException.setGenericException("Please click 'print report' to generate PDF before sending");
+            throw blException;
+        }
+
+        String phoneWithCode = "91" + mobileNo.trim();
+        String url = "https://web.whatsapp.com/send?phone=" + phoneWithCode;
+            
+        if (Desktop.isDesktopSupported()) {
+            Desktop desktop = Desktop.getDesktop();
+            if (desktop.isSupported(Desktop.Action.BROWSE)) {
+                desktop.browse(new java.net.URI(url));
+            }
+            if (desktop.isSupported(Desktop.Action.OPEN)) {
+                desktop.open(pdfFile.getParentFile());
+            }
+        }
+    } catch (Exception exception) {
+        blException.setGenericException("Problem while opening mobile No: " + exception.getMessage());
+    }
 }
 }

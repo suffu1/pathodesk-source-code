@@ -28,6 +28,10 @@ public PrintOptionsModel(int labNo)throws BLException
     columnNames[0]="Print";
     columnNames[1]="Test Names";
 }
+public java.util.List<PatientTestDetails> getPatientTestDetailsList()
+{
+    return this.patientTestDetailsList;
+}
 public void fetchData() throws BLException
 {
 patientTestDetailsManager=PatientTestDetailsManagerImpl.getPatientTestDetailsManager();

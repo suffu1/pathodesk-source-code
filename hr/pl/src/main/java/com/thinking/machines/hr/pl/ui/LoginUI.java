@@ -83,8 +83,8 @@ container.add(headingTextArea);
 container.add(loginUIPanel);
 container.add(paraTextArea);
 Dimension d=Toolkit.getDefaultToolkit().getScreenSize();
-setSize(d.width+5+5,d.height);
-setLocation(-5,0);
+// setSize(d.width+5+5,d.height);
+// setLocation(-5,0);
 }
 public void addListeners()
 {}
@@ -176,6 +176,10 @@ public void addListener()
     createAccountLabel.addMouseListener(new MouseAdapter(){
         public void mouseClicked(MouseEvent ev)
         {
+if(createAccountLabel.isEnabled()==false)
+{
+return;
+}
          RegistrationPageUI registrationPageUI= new RegistrationPageUI();
          
          registrationPageUI.setVisible(true);
@@ -187,14 +191,7 @@ public void addListener()
         {
             errorLabel.setText("");
             String userName=nameTextField.getText().trim();
-            String password=String.valueOf(passwordField.getPassword());
-            
-            
-    
-
-
-
-                
+            String password=String.valueOf(passwordField.getPassword());                
 try
 {
     LabProfileManager labProfileManager=LabProfileManagerImpl.getLabProfileManager();
@@ -207,7 +204,11 @@ return;
 loginButton.setText("Please wait.....");
                 loginButton.setBackground(Color.BLACK);
                 loginButton.setEnabled(false);
-                setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+                    
+            passwordField.setEnabled(false);
+            nameTextField.setEnabled(false);              
+             createAccountLabel.setEnabled(false);
+                 setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
             new Thread(new Runnable(){
                 public void run()
                 {
@@ -224,8 +225,12 @@ boolean isValid=true;
                         exception.printStackTrace();
                         SwingUtilities.invokeLater(()->{
                             loginButton.setText("Login");
-                            loginButton.setEnabled(true);
-                             
+                             loginButton.setEnabled(true);
+                               
+            passwordField.setEnabled(true);
+            nameTextField.setEnabled(true);              
+             createAccountLabel.setEnabled(true);
+                                         
                 loginButton.setBackground(new Color(8, 153, 8));
                             setCursor(Cursor.getDefaultCursor());
                             errorLabel.setText(exception.getMessage());
@@ -235,12 +240,9 @@ boolean isValid=true;
                     finally
                     {
                     valid(isValid,mainFrame);
-                    }
-                    
-                    
+                    }         
                 }
             }).start();
-            
         }
     });
 }
@@ -252,15 +254,11 @@ public void valid(boolean valid,MainFrame m)
                             SwingUtilities.invokeLater( new Runnable(){
     public void run()
 {
-
              m.setExtendedState(JFrame.MAXIMIZED_BOTH);    
          m.setVisible(true);
-
 }
 });                    
-
-                        }
-                    }
-
+}
+}
 }
 }

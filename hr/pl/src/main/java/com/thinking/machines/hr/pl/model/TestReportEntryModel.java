@@ -59,12 +59,16 @@ public TestReportEntryModel(int labNo,String gender,String age,String ageType) t
     columnNames[4]="Normal Range";
     columnNames[5]="Notes";
     columnNames[6]="Delete";
-  System.out.println("Age in constructor is :"+age);
+  
    this.patientGender=gender.charAt(0);
         if(age==null || age.trim().length()==0) this.patientAge=0;
         else this.patientAge=Integer.parseInt(age.trim());
         if(ageType==null || ageType.trim().length()==0) ageType="";
          else this.ageType=ageType.trim();    
+}
+public void deleteParameterByRow()
+{
+
 }
 
     public void setModuleGender(String gender)
@@ -103,22 +107,15 @@ public TestReportEntryModel(int labNo,String gender,String age,String ageType) t
             while(iterator.hasNext())
             {
               range=iterator.next();
-              System.out.println("Details of Range is :");
-              System.out.println("Min Age is :"+range.getMinAge());
-              System.out.println("Max Age is :"+range.getMaxAge());
-              System.out.println("Gender  :"+range.getGender());
-              System.out.println("Normal Range  is :"+range.getNormalRange());
-              System.out.println("\n");
-              System.out.println("Patient age is :"+patientAge);
-            
+              
 
-              System.out.println("--------------------------");
+              
               if(patientGender=='O') return "N/A";
               if(patientAge>=range.getMinAge() && patientAge<=range.getMaxAge())
               {
                 if(range.getMaxAge()<=18) rGender='C';
                 else rGender=range.getGender();     
-                System.out.println("Gender of range is :"+rGender);
+                
                 
                 if((rGender=='C' && patientAge<=CHILD_MAX_AGE) || (ageType.equalsIgnoreCase("days") || ageType.equalsIgnoreCase("months")))
                 {
@@ -134,11 +131,13 @@ public TestReportEntryModel(int labNo,String gender,String age,String ageType) t
             }
             return normalRange;
         }
+
 public void calculateRowSize() throws BLException
 {
   java.util.List<PatientTestResults> patientTestResultsListInitial=patientTestResultsManager.DSGetByLabNo(labNo);
   displayRows.clear(); 
 testIdMap.clear();
+patientTestResultsMap.clear();
  int serialCounter=1;
  java.util.List<TestParameters> parametersListForMap=null;
   for(PatientTestResults patientTestResults: patientTestResultsListInitial)
@@ -256,10 +255,35 @@ if(columnIndex==2)
     TestParameters testParameters= rowData.testParameters;
   PatientTestResults patientTestResults=patientTestResultsMap.get(testParameters.getParamId());
   patientTestResults.setObservedValue(String.valueOf(aValue));
-fireTableDataChanged();
+fireTableCellUpdated(rowIndex, columnIndex);
 }
+}// Is method ko apne purane setAbnormalValue se replace karein
+public void setAbnormalValue(int rowIndex, int columnIndex) {
+    if (columnIndex == 2) {
+        ParametersRowData rowData = (ParametersRowData) displayRows.get(rowIndex);
+        TestParameters testParameters = rowData.testParameters;
+        PatientTestResults patientTestResults = patientTestResultsMap.get(testParameters.getParamId());
+        
+        // true ko false, aur false ko true banayega
+        patientTestResults.setIsAbnormal(!patientTestResults.getIsAbnormal());
+        
+        // Table UI ko refresh karne ke liye
+        fireTableCellUpdated(rowIndex, columnIndex); 
+    }
 }
 
+// Ye naya helper method add karein jo UI Renderer me kaam aayega
+public boolean isRowAbnormal(int rowIndex) {
+    Object rowObj = displayRows.get(rowIndex);
+    if (rowObj instanceof ParametersRowData) {
+        ParametersRowData rowData = (ParametersRowData) rowObj;
+        PatientTestResults results = patientTestResultsMap.get(rowData.testParameters.getParamId());
+        if (results != null) {
+            return results.getIsAbnormal();
+        }
+    }
+    return false;
+}
 @Override
 public boolean isCellEditable(int rowIndex, int columnIndex) {
     // Sirf Result wala column (index 2) editable ho sakta hai
@@ -283,6 +307,18 @@ public Object getRowObject(int rowIndex) {
     }
     return null;
 }
+public TestParameters getParameterByRow(int rowIndex)
+{
+ Object obj=getRowObject(rowIndex);
+ if(obj==null) return null;
+
+if(obj instanceof ParametersRowData)
+{
+    ParametersRowData parametersRowData=(ParametersRowData)obj;
+    return parametersRowData.testParameters; 
+}
+return null;
+}
 
 
 public class ParametersRowData
@@ -295,6 +331,14 @@ public class ParametersRowData
         this.testParameters=testParameters;
     }
     
+}
+
+public void deleteByParameter(TestParameters testParameters,int rowIndex,int labNo) throws BLException
+{
+     patientTestResultsManager.deleteByLabNoAndParamId(labNo,testParameters.getParamId());
+     fireTableDataChanged();
+   calculateRowSize();
+
 }
 //Application specific methods
 public void deleteFromDisplayRow(java.util.List<TestParameters> testParametersListToDelete,TestMaster testMaster)
@@ -331,7 +375,6 @@ this.rowSize=displayRows.size();
 }
 public void update(PatientEntry patientEntry) throws BLException
 {
-    System.out.println("PatientTestResultsMap length is :"+patientTestResultsMap.size());
 patientEntryManager.updatePatientEntry(patientEntry,patientTestResultsMap,testMasterIdListToDelete);
 }
 public void deleteTestMaster(TestMaster testMaster) throws BLException

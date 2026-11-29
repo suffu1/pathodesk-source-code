@@ -77,6 +77,7 @@ public void addPatientEntry(PatientEntry patientEntry,java.util.List<PatientTest
     BLException blException=new BLException();
     if(patientTestDetailsList.size()==0 || patientTestDetailsList==null) 
     {
+        System.out.println("ha addPatientEntry me hi hu");
         blException.setGenericException("Test To Perform details is required");
         throw blException;
     }

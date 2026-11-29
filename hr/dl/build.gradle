@@ -7,29 +7,57 @@ java {
     targetCompatibility = JavaVersion.VERSION_21
 }
 
-// 1. Repositories ब्लॉक यहाँ सही से बंद हो रहा है
 repositories {
     mavenCentral()
+    maven { url 'https://jitpack.io' }
 }
 
-// 2. सभी Dependencies को एक ही ब्लॉक के अंदर कर दिया है
 dependencies {
-    // SQLite JDBC Connector (SQLCipher Support के साथ)
-    implementation 'io.github.willena:sqlite-jdbc:3.45.1.0'
-
+    // Exact Crypt Version
+implementation 'org.xerial:sqlite-jdbc:3.45.1.0'
+    
     // Internal module
     implementation files('../common/build/libs/common.jar')
-                                              
-    // Existing DL libraries (जो आपकी 'lib' फोल्डर में पहले से मौजूद jars हैं)
+    
+    // Local lib folder ki baki JARs ke liye
     implementation fileTree(
         dir: 'lib',
         include: ['*.jar']
     )
 }
 
-// 3. JAR फ़ाइल को C:/pathosync/hr/dl/lib में भेजने का Task
-tasks.register('copyJarToLib', Copy) {
-    from configurations.runtimeClasspath // compileClasspath की जगह runtimeClasspath बेहतर है ताकि सारी डिपेंडेंसी मिल सकें
-    include 'sqlite-jdbc-*.jar'
-    into 'C:/pathosync/hr/dl/lib'
+// Custom task: Sirf tabhi chalega jab 'lib' me JAR na ho AUR downloaded JAR valid (> 0 bytes) ho
+task copyJarToLib {
+    // 1. Condition: Agar 'lib' me pehle se sqlite-jdbc-crypt JAR exist karti hai (size > 0), toh task skip ho jayega
+    onlyIf {
+        def libDir = file('lib')
+        def existingJars = libDir.listFiles({ dir, name -> name.startsWith('sqlite-jdbc-crypt-') && name.endsWith('.jar') } as FilenameFilter)
+        
+        boolean validJarExists = existingJars != null && existingJars.any { it.length() > 0 }
+        return !validJarExists
+    }
+
+    doLast {
+        def libDir = file('lib')
+        if (!libDir.exists()) libDir.mkdirs()
+
+        // 2. Resolved classpath se JAR find karna
+        configurations.runtimeClasspath.files.each { downloadedFile ->
+            if (downloadedFile.name.startsWith('sqlite-jdbc-crypt-') && downloadedFile.name.endsWith('.jar')) {
+                // 3. Validation: File tabhi copy hogi agar empty (0 bytes) NA ho
+                if (downloadedFile.length() > 0) {
+                    copy {
+                        from downloadedFile
+                        into libDir
+                    }
+                    println "SUCCESS: ${downloadedFile.name} successfully copied to lib/"
+                } else {
+                    println "WARNING: Downloaded JAR is empty (0 bytes)! Skipping copy."
+                }
+            }
+        }
+    }
 }
+
+// Task dependencies
+compileJava.dependsOn copyJarToLib

@@ -36,7 +36,7 @@ public class PrintOptionsDialog extends JDialog {
     private JPanel formatPanel;
     private JPanel checkPanel;
     private JPanel buttonPanel;
-
+   private Color defaultBtnBg;
     // --- Header ---
     private JLabel titleLabel;
     private JButton closeButton;
@@ -62,6 +62,7 @@ public class PrintOptionsDialog extends JDialog {
     private JButton waPatientButton;
     private JButton waDoctorButton;
     private PatientEntry patientEntry;
+    private JLabel qrCodeImageLabel;
    private int labNo;
    private PatientEntryManager patientEntryManager;
     private PrintOptionsModel printOptionsModel;
@@ -80,6 +81,29 @@ public class PrintOptionsDialog extends JDialog {
     {
         printOptionsModel.fetchData();
     }
+
+    
+public void printPatientReceipt()
+{
+    System.out.println("print patient Receipt got called");
+    try
+    {
+        ReceiptPrinterUtility.generateAndPrintReceipt(patientEntry,printOptionsModel.getPatientTestDetailsList());
+    }catch(BLException blException)
+    {       
+   if(blException.hasExceptions())
+   {
+    java.util.List<String> properties=blException.getExceptions();
+    properties.forEach((property)->{
+        JOptionPane.showMessageDialog(PrintOptionsDialog.this,blException.getException(property));
+        System.out.println(blException.getException(property));
+        blException.printStackTrace();
+    });
+    if(blException.hasGenericException()) JOptionPane.showMessageDialog(PrintOptionsDialog.this,blException.getGenericException());
+    blException.printStackTrace();
+    }
+    }
+}
     private void initComponent() {
         mainPanel = new JPanel(new BorderLayout());
         
@@ -94,7 +118,7 @@ public class PrintOptionsDialog extends JDialog {
 
         // Left Panel Setup
         leftPanel = new JPanel(new BorderLayout(0, 10)); 
-          
+
         testGroupTable = new JTable(printOptionsModel);
         testGroupTable.getTableHeader().setResizingAllowed(false);
         testGroupTable.getTableHeader().setReorderingAllowed(false);
@@ -112,6 +136,11 @@ public class PrintOptionsDialog extends JDialog {
         // Right Panel Setup (QR Code)
         rightPanel = new JPanel(new BorderLayout(0, 10));
         qrPlaceholderPanel = new JPanel();
+        qrPlaceholderPanel.setLayout(new BorderLayout());
+        ImageIcon qrCodeImage =new ImageIcon(new ImageIcon(this.getClass().getResource("/icons/emptyBarCode.png")).getImage().getScaledInstance(120,120,Image.SCALE_SMOOTH));
+        
+        qrCodeImageLabel=new JLabel(qrCodeImage);
+        qrPlaceholderPanel.add(qrCodeImageLabel,BorderLayout.CENTER);
         qrCodeLabel = new JLabel("<html><u>Generate QR Code</u></html>", SwingConstants.CENTER); 
 
         // Bottom Section Setup
@@ -128,6 +157,10 @@ public class PrintOptionsDialog extends JDialog {
         waDoctorButton = new JButton("Whatsapp to Doctor");
     }
 
+public void setQrCode(java.awt.Image qrCodeImage)
+{
+ SwingUtilities.invokeLater(()->{this.qrCodeImageLabel.setIcon(new ImageIcon(qrCodeImage));});
+}
     private void setAppearance() {
         setUndecorated(true);
         getRootPane().setBorder(new LineBorder(darkBlue, 3));
@@ -214,6 +247,7 @@ public class PrintOptionsDialog extends JDialog {
         rightPanel.setPreferredSize(new Dimension(250, 0)); 
         
         qrPlaceholderPanel.setBackground(Color.WHITE); 
+        
         qrPlaceholderPanel.setBorder(new LineBorder(Color.LIGHT_GRAY, 2));
         
         qrCodeLabel.setForeground(darkBlue);
@@ -240,6 +274,7 @@ public class PrintOptionsDialog extends JDialog {
         JButton[] buttons = {printReportButton, printReceiptButton, emailButton, waPatientButton, waDoctorButton};
         for (JButton btn : buttons) {
             btn.setBackground(Color.WHITE);
+        
             btn.setForeground(darkBlue);
             btn.setFont(new Font("Verdana", Font.BOLD, 12));
             btn.setBorder(new LineBorder(darkBlue, 1)); 
@@ -263,35 +298,81 @@ public class PrintOptionsDialog extends JDialog {
 
     private void addListeners() {
         closeButton.addActionListener(e -> dispose());
-        
         printReportButton.addActionListener(e -> {
-            if (printDirectlyCheckBox.isSelected()) {
-                System.out.println("Printing Directly without Preview...");
+    // 1. UI updates EDT par turant apply honge
+    defaultBtnBg= printReportButton.getBackground();
+    printReportButton.setText("Processing...");
+    printReportButton.setEnabled(false);
+    printReportButton.setBackground(Color.BLACK);
+    setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+    
+
+    if (printDirectlyCheckBox.isSelected()) {
+        System.out.println("Printing Directly without Preview...");
+        // Fast operation: UI reset karein
+        printReportButton.setEnabled(true);
+        printReportButton.setText("Print Report");
+        printReportButton.setBackground(defaultBtnBg);
+        setCursor(Cursor.getDefaultCursor());
+        return;
+    }
+
+    // ComboBox selection values UI thread par pehle hi read kar lein
+    boolean isWithoutHeader = headerComboBox.getSelectedItem().toString().equalsIgnoreCase("WITHOUT HEADER");
+
+    // 2. Heavy Processing Background Thread (SwingWorker) me shift karein
+    SwingWorker<Void, Void> worker = new SwingWorker<Void, Void>() {
+        @Override
+        protected Void doInBackground() throws Exception {
+            // Ye code Background Thread me chalega (EDT block nahi hoga)
+            if (isWithoutHeader) {
+                ReportPrinterUtility.generateAndPrintReport(
+                    PrintOptionsDialog.this.labNo,
+                    PrintOptionsDialog.this.printOptionsModel.getTestNameList(),
+                    false, false, false, null
+                );
             } else {
-                try
-                {
-                    if(headerComboBox.getSelectedItem().toString().equalsIgnoreCase("WITHOUT HEADER"))
-                    {
-                   ReportPrinterUtility.generateAndPrintReport(this.labNo,PrintOptionsDialog.this.printOptionsModel.getTestNameList(),false,false);
-                }
-                else
-                {
-                    ReportPrinterUtility.generateAndPrintReport(this.labNo,PrintOptionsDialog.this.printOptionsModel.getTestNameList(),false,true);
-                }
-                }catch(BLException blException)
-                {
-                    blException.printStackTrace();
-                    JOptionPane.showMessageDialog(PrintOptionsDialog.this,blException.getGenericException());
-                }
+                ReportPrinterUtility.generateAndPrintReport(
+                    PrintOptionsDialog.this.labNo,
+                    PrintOptionsDialog.this.printOptionsModel.getTestNameList(),
+                    false, true, false, null
+                );
             }
-        });
-        
+            return null;
+        }
+
+        @Override
+        protected void done() {
+            // Ye method task khatam hone ke baad EDT par chalega
+            try {
+                get(); // Background exceptions handle karne ke liye
+            } catch (Exception ex) {
+                ex.printStackTrace();
+                Throwable cause = ex.getCause();
+                if (cause instanceof BLException) {
+                    JOptionPane.showMessageDialog(PrintOptionsDialog.this, ((BLException) cause).getGenericException());
+                } else {
+                    JOptionPane.showMessageDialog(PrintOptionsDialog.this, "Error generating report: " + ex.getMessage());
+                }
+            } finally {
+                // UI ko safe mode me reset karein
+                printReportButton.setEnabled(true);
+                printReportButton.setText("Print Report");
+                printReportButton.setBackground(defaultBtnBg);
+                setCursor(Cursor.getDefaultCursor());
+            }
+        }
+    };
+
+    // Worker execute karein
+    worker.execute();
+});
         waPatientButton.addActionListener(new ActionListener(){
            public void actionPerformed(ActionEvent ev)
            {
             try
             {
-                System.out.println("yes action perform hua alhamdulillah");
+                // System.out.println("yes action perform hua alhamdulillah");
             ReportPrinterUtility.sendReportViaWhatsapp(labNo,patientEntry.getPatientName(),patientEntry.getMobile());
             }catch(BLException blException)
             {
@@ -303,8 +384,28 @@ public class PrintOptionsDialog extends JDialog {
         qrCodeLabel.addMouseListener(new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent e) {
-                System.out.println("QR Code Generation Triggered!");
+        //    qrPlaceholderPanel; 
+        new Thread(()->{
+            try
+            {
+                           ReportPrinterUtility.generateAndPrintReport(PrintOptionsDialog.this.labNo,PrintOptionsDialog.this.printOptionsModel.getTestNameList(),false,true,true,PrintOptionsDialog.this);
+            }catch(BLException blException)
+            {
+                JOptionPane.showMessageDialog(PrintOptionsDialog.this,blException.getMessage());
+            }
+        }).start();
+
             }
         });
+
+        printReceiptButton.addActionListener(new ActionListener(){
+    public void actionPerformed(ActionEvent ev)
+    {
+        printPatientReceipt();
+    }
+});
+
+
+
     }
 }

@@ -72,6 +72,20 @@ if(blException.hasExceptions()) throw blException;
 }
 }
 
+public boolean licenseExists() throws BLException
+{
+
+try
+{ 
+  SoftwareLicenseDAO softwareLicenseDAO=new SoftwareLicenseDAOImpl();
+return  softwareLicenseDAO.licenseExists();   
+}catch(DAOException daoException)
+{
+    BLException blException=new BLException();
+blException.setGenericException(daoException.getMessage());
+throw blException;
+}
+}
 public void updateLicense(SoftwareLicense  softwareLicense) throws BLException
 {
         BLException blException=new BLException();

@@ -121,13 +121,16 @@ selectedTestMasterListToAdd.clear();
         blException.setGenericException("Test Name Exists, please choose another");
         throw blException;
     }
+
     selectedTestMasterList.add(testNameItem);
+    selectedTestMasterListToAdd.add(testNameItem);
+    
        java.util.List<TestPackageDetails> testPackageDetailsList=testPackageDetailsManager.DSGetByPackageCode(testNameItem.getId());
        java.util.List<TestParameters> testParametersList=null;
        for(TestPackageDetails testPackageDetails: testPackageDetailsList){
         
         testParametersList=testParametersManager.DSGetByTestId(testPackageDetails.getTestMasterId());
-       
+    testParametersList.sort(Comparator.comparing(s->s.getDisplayOrder()));   
   testParametersList.forEach((testParameters)->{
     patientEntryTestToPerformModel.addTestParameter(testParameters);
   });
@@ -194,14 +197,14 @@ public java.util.List<TestMaster> getTestNameBySearchName(String testName) throw
     {
         java.util.List<TestMaster> searchTestNameList=new ArrayList<>();
         
-        testMasterList.forEach((testMaster)->{
+        testMasterList.forEach((testMaster)->{    
+        
             if(testMaster.getTestName().toUpperCase().startsWith(testName.toUpperCase()))
             {
             searchTestNameList.add(testMaster);
             }
-            });
+        });
 
             return searchTestNameList;
 }
-
 }
